@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.22</title>
+<title>SRF Management Workspace v1.23</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -600,7 +600,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.22 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.23 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -1489,23 +1489,18 @@ function renderDashboard(){
  const from=document.getElementById('dashboardFrom').value,to=document.getElementById('dashboardTo').value;
  const dateText=from||to?((from?formatReportDate(from):'awal')+' – '+(to?formatReportDate(to):'terbaru')):'seluruh tanggal';
  document.getElementById('dashboardScopeText').textContent=filtered.invalidRange?'Rentang tanggal tidak valid: tanggal awal harus sama dengan atau lebih awal dari tanggal akhir.':`Menampilkan ${dashboardFmt(items.length)} dari ${dashboardFmt(records.length)} kartu SRF · Periode ${dateText}. Kartu hasil merge dihitung satu kali sebagai pekerjaan.`;
- const uniqueSrf=new Set(items.map(r=>srfKey(r.srf)).filter(Boolean)).size;
  const hours=items.reduce((sum,r)=>sum+(Number(r.hours)||0),0);
  const volume=items.reduce((sum,r)=>sum+recordVolume(r),0);
  const crewSet=new Set();items.forEach(r=>crewEntries(r).forEach(c=>crewSet.add(normalizeCrewName(c.name))));
- const totalDays=items.reduce((sum,r)=>sum+(Number(r.days)||((r.dayDetails||[]).length)||0),0);
  const completed=items.filter(r=>dashboardStatusBucket(r)==='Completed').length;
  const conflictSet=new Set(items.filter(dashboardHasConflict).map(r=>r.id));
  const flagged=items.filter(r=>!!parseWarning(r)||dashboardHasConflict(r)).length;
  const kpis=[
   ['Kartu pekerjaan',dashboardFmt(items.length),'Jumlah kartu SRF dalam filter'],
-  ['Nomor SRF unik',dashboardFmt(uniqueSrf),'Nomor SRF setelah normalisasi'],
-  ['Total jam kerja',dashboardFmt(hours,2)+' jam','Jam kerja total yang tercatat'],
-  ['Crew unik',dashboardFmt(crewSet.size),'Nama personel unik dalam filter'],
+  ['Total Crew',dashboardFmt(crewSet.size),'Jumlah nama crew berbeda dalam filter'],
   ['Volume tercatat',dashboardFmt(volume,2)+' m³','Dari dimensi pekerjaan yang tersimpan'],
   ['Volume / jam (indikatif)',hours>0?dashboardFmt(volume/hours,3)+' m³/jam':'—','Rasio agregat; belum dinormalisasi jumlah crew'],
   ['SRF completed',dashboardFmt(completed),' '+(items.length?(completed/items.length*100).toFixed(1):'0.0')+'% dari kartu pekerjaan'],
-  ['Hari pekerjaan',dashboardFmt(totalDays),'Jumlah hari dari data yang tersedia'],
   ['Konflik SRF',dashboardFmt(conflictSet.size),'Kartu dengan konflik identitas / nomor duplikat'],
   ['Perlu review',dashboardFmt(flagged),'Kartu dengan warning parser atau data belum lengkap']
  ];
