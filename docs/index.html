@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.21</title>
+<title>SRF Management Workspace v1.22</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -600,7 +600,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.21 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.22 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -1194,7 +1194,8 @@ function parseChunk(chunk){
     const embeddedDay=dayHeaderFromStatus(field.value);
     if(embeddedDay){finishDay();currentDay=embeddedDay;}
    }else if(field.key==='statusWork'){
-    data.statusWork=field.value;
+    // Abaikan label status umum "Produktif"; ini bukan Status SRF.
+    if(!/^produktif[.!]?$/i.test(String(field.value||'').trim()))data.statusWork=field.value;
    }else if(field.key==='srf')data.srf=srfNumber(field.value);
    else data[field.key]=field.value;
    continue;
