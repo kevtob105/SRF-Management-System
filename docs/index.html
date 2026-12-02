@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.19</title>
+<title>SRF Management Workspace v1.20</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -600,7 +600,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.19 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.20 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -1696,19 +1696,35 @@ function identityText(value){
  const text=String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('id-ID');
  return /^(?:-+|n\/?a|na|none|tidak ada|belum ada)$/i.test(text)?'':text;
 }
+function identityJobValue(field,value){
+ const raw=identityText(value);
+ if(!raw)return '';
+ const compact=raw.replace(/[^a-z0-9]/g,'');
+ if(field==='design' && /^(indep|independent)$/.test(compact))return 'independent';
+ if(field==='scope'){
+  if(/^(modif|modification)$/.test(compact))return 'modification';
+  if(/^(dismantle|dismantling|dismantel)$/.test(compact))return 'dismantling';
+ }
+ if(field==='material' && /^(tubefitting|tubeandfitting)$/.test(compact))return 'tubefitting';
+ return raw;
+}
 function identityComparison(a,b){
- // Crew tidak dipakai sebagai kunci identitas karena anggota dapat berubah antar-hari.
+ // Crew dan dimensi tidak dipakai sebagai kunci identitas karena dapat berubah antar-hari.
  const fields=[
   {label:'Requestor',key:'requestor',core:true},
   {label:'Tag Number',key:'tagNumber',core:true},
   {label:'Lokasi',key:'location',core:true},
+  {label:'Klasifikasi Scaffold',key:'classification'},
+  {label:'Jenis Material',key:'material'},
+  {label:'Desain Scaffold',key:'design'},
+  {label:'Scope Scaffold',key:'scope'},
   {label:'Supervisor',key:'supervisor'},
   {label:'Foreman',key:'foreman'},
   {label:'Inspector',key:'inspector'}
  ];
  const differences=[],matches=[];let coreMatches=0,coreCompared=0;
  fields.forEach(field=>{
-  const av=identityText(a?.[field.key]),bv=identityText(b?.[field.key]);
+  const av=identityJobValue(field.key,a?.[field.key]),bv=identityJobValue(field.key,b?.[field.key]);
   if(av&&bv){
    if(field.core)coreCompared++;
    if(av===bv){matches.push(field.label);if(field.core)coreMatches++;}
@@ -1736,7 +1752,7 @@ function conflictReasonText(comparison){return comparison.differences.join('; ')
 function conflictSummary(comparison){
  const text=(comparison?.differences||[]).join(' ');
  if(/belum cukup cocok/i.test(text))return 'identitas belum cukup';
- const labels=['Requestor','Tag Number','Lokasi','Supervisor','Foreman','Inspector'].filter(label=>text.toLowerCase().includes(label.toLowerCase()+':'));
+ const labels=['Requestor','Tag Number','Lokasi','Klasifikasi Scaffold','Jenis Material','Desain Scaffold','Scope Scaffold','Supervisor','Foreman','Inspector'].filter(label=>text.toLowerCase().includes(label.toLowerCase()+':'));
  return labels.length?labels.join(', ').toLowerCase()+' berbeda':'identitas berbeda';
 }
 function compactConflictNotes(record){
@@ -2286,7 +2302,7 @@ addParsed = async function() {
       const note = 'Nomor SRF sama; ' + shortReason + '.';
       appendConflictNote(report, note);
       matches.forEach(existing => {
-        appendConflictNote(existing, 'Nomor SRF sama; laporan reporter lain dipisahkan.');
+        appendConflictNote(existing, 'Nomor SRF sama; laporan dengan detail pekerjaan berbeda dipisahkan.');
         changedRecords.set(existing.id, existing);
       });
       records.push(report);
@@ -2559,7 +2575,7 @@ render();
         const note = 'Nomor SRF sama; ' + shortReason + '.';
         appendConflictNote(report, note);
         matches.forEach(existing => {
-          appendConflictNote(existing, 'Nomor SRF sama; laporan reporter lain dipisahkan.');
+          appendConflictNote(existing, 'Nomor SRF sama; laporan dengan detail pekerjaan berbeda dipisahkan.');
           changedRecords.set(existing.id, existing);
         });
         records.push(report);
@@ -4421,11 +4437,22 @@ render();
     const keyB = srfKey(incoming.srf);
     if (!keyA || keyA !== keyB) return false;
 
+    // Tautan manual adalah keputusan eksplisit pengguna dan tetap diutamakan.
     if (hasManualLink(existing, incoming)) return true;
 
     const sameReq = identityText(existing.requestor) && identityText(existing.requestor) === identityText(incoming.requestor);
     const sameLoc = identityText(existing.location) && identityText(existing.location) === identityText(incoming.location);
     if (!sameReq || !sameLoc) return false;
+
+    // Atribut pekerjaan yang stabil harus cocok agar dua kartu tidak otomatis dianggap lanjutan.
+    // Dimensi, jam, crew, dan tanggal dapat berubah antar-hari sehingga tidak dijadikan kunci.
+    const stableFields = ['tagNumber','classification','material','design','scope'];
+    const hasStableMismatch = stableFields.some(field => {
+      const a = identityJobValue(field, existing[field]);
+      const b = identityJobValue(field, incoming[field]);
+      return !!a && !!b && a !== b;
+    });
+    if (hasStableMismatch) return false;
 
     const existingReporters = reporterNames(existing).map(x => identityText(x)).filter(Boolean);
     const incomingReporters = reporterNames(incoming).map(x => identityText(x)).filter(Boolean);
