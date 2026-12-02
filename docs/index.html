@@ -1715,7 +1715,6 @@ function identityComparison(a,b){
   {label:'Tag Number',key:'tagNumber',core:true},
   {label:'Lokasi',key:'location',core:true},
   {label:'Klasifikasi Scaffold',key:'classification'},
-  {label:'Jenis Material',key:'material'},
   {label:'Desain Scaffold',key:'design'},
   {label:'Scope Scaffold',key:'scope'},
   {label:'Supervisor',key:'supervisor'},
@@ -1752,7 +1751,7 @@ function conflictReasonText(comparison){return comparison.differences.join('; ')
 function conflictSummary(comparison){
  const text=(comparison?.differences||[]).join(' ');
  if(/belum cukup cocok/i.test(text))return 'identitas belum cukup';
- const labels=['Requestor','Tag Number','Lokasi','Klasifikasi Scaffold','Jenis Material','Desain Scaffold','Scope Scaffold','Supervisor','Foreman','Inspector'].filter(label=>text.toLowerCase().includes(label.toLowerCase()+':'));
+ const labels=['Requestor','Tag Number','Lokasi','Klasifikasi Scaffold','Desain Scaffold','Scope Scaffold','Supervisor','Foreman','Inspector'].filter(label=>text.toLowerCase().includes(label.toLowerCase()+':'));
  return labels.length?labels.join(', ').toLowerCase()+' berbeda':'identitas berbeda';
 }
 function compactConflictNotes(record){
@@ -4446,7 +4445,7 @@ render();
 
     // Atribut pekerjaan yang stabil harus cocok agar dua kartu tidak otomatis dianggap lanjutan.
     // Dimensi, jam, crew, dan tanggal dapat berubah antar-hari sehingga tidak dijadikan kunci.
-    const stableFields = ['tagNumber','classification','material','design','scope'];
+    const stableFields = ['tagNumber','classification','design','scope'];
     const hasStableMismatch = stableFields.some(field => {
       const a = identityJobValue(field, existing[field]);
       const b = identityJobValue(field, incoming[field]);
