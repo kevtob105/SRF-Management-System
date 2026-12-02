@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.20</title>
+<title>SRF Management Workspace v1.21</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -600,7 +600,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.20 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.21 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -1717,9 +1717,6 @@ function identityComparison(a,b){
   {label:'Klasifikasi Scaffold',key:'classification'},
   {label:'Desain Scaffold',key:'design'},
   {label:'Scope Scaffold',key:'scope'},
-  {label:'Supervisor',key:'supervisor'},
-  {label:'Foreman',key:'foreman'},
-  {label:'Inspector',key:'inspector'}
  ];
  const differences=[],matches=[];let coreMatches=0,coreCompared=0;
  fields.forEach(field=>{
@@ -1751,7 +1748,7 @@ function conflictReasonText(comparison){return comparison.differences.join('; ')
 function conflictSummary(comparison){
  const text=(comparison?.differences||[]).join(' ');
  if(/belum cukup cocok/i.test(text))return 'identitas belum cukup';
- const labels=['Requestor','Tag Number','Lokasi','Klasifikasi Scaffold','Desain Scaffold','Scope Scaffold','Supervisor','Foreman','Inspector'].filter(label=>text.toLowerCase().includes(label.toLowerCase()+':'));
+ const labels=['Requestor','Tag Number','Lokasi','Klasifikasi Scaffold','Desain Scaffold','Scope Scaffold'].filter(label=>text.toLowerCase().includes(label.toLowerCase()+':'));
  return labels.length?labels.join(', ').toLowerCase()+' berbeda':'identitas berbeda';
 }
 function compactConflictNotes(record){
