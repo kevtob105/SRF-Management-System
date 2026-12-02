@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.18</title>
+<title>SRF Management Workspace v1.19</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -599,7 +599,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.18 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.19 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -1755,7 +1755,7 @@ function compactConflictNotes(record){
  return compact.slice(0,3).join('\n');
 }
 function parseWarning(r){const w=[];if(!crewEntries(r).length)w.push('Crew tidak terbaca');if(!r.supervisor)w.push('Supv kosong');if(!r.foreman)w.push('F/M kosong');if(!r.inspector)w.push('Insp kosong');if(r.hours===null||r.hours===''||r.hours===undefined)w.push('Jam kosong');if(!r.dimensions||!r.volume)w.push('Kubik tidak terbaca');if(r.hoursMismatch)w.push('Periksa total jam: total laporan '+fmt(r.hoursMismatch.declared)+' jam, rincian hari '+fmt(r.hoursMismatch.days)+' jam');if(r.unparsed&&r.unparsed.length)w.push('Catatan parser: '+r.unparsed.join(' | '));return w.join(', ')}
-function hasDuplicateSrf(record){const key=srfKey(record.srf);return !!key&&records.filter(r=>srfKey(r.srf)===key).length>1}
+function hasDuplicateSrf(record){const key=srfKey(record.srf);return !!key&&recordsWithSrfKey(key).length>1}
 async function addParsed(){
  const text=document.getElementById('pasteArea').value;const parsed=parseReports(text);
  if(!parsed.length){alert('Laporan belum terbaca. Pastikan setiap laporan memiliki baris “Requestor : ...”.');return;}
@@ -3066,7 +3066,10 @@ render();
     return !!(dashView && !dashView.hidden);
   }
 
-  // 1. Bungkus renderDashboard: hanya hitung penuh saat tab Dashboard aktif
+  // 1. Jalankan analitik setelah browser sempat menampilkan kerangka Dashboard.
+  // Indeks SRF dipakai selama satu siklus render agar cek duplikat tidak memindai records berulang kali.
+  let dashboardRenderTimer = null;
+  let dashboardRenderQueued = false;
   if (typeof renderDashboard === 'function') {
     const origRenderDashboard = renderDashboard;
     window.renderDashboard = function(force = false) {
@@ -3074,8 +3077,38 @@ render();
         dashboardDirty = true;
         return;
       }
-      dashboardDirty = false;
-      return origRenderDashboard.apply(this, arguments);
+
+      dashboardDirty = true;
+      const scopeText = document.getElementById('dashboardScopeText');
+      if (scopeText && !dashboardRenderQueued) {
+        scopeText.textContent = 'Memuat analitik Dashboard...';
+      }
+
+      dashboardRenderQueued = true;
+      if (dashboardRenderTimer !== null) clearTimeout(dashboardRenderTimer);
+      dashboardRenderTimer = setTimeout(() => {
+        dashboardRenderTimer = null;
+        dashboardRenderQueued = false;
+
+        if (!isDashboardActive()) {
+          dashboardDirty = true;
+          return;
+        }
+
+        const previousIndex = srfIndexCache;
+        if (!srfIndexCache) srfIndexCache = buildSrfIndex();
+        try {
+          origRenderDashboard();
+          dashboardDirty = false;
+        } catch (err) {
+          dashboardDirty = true;
+          console.error('[Dashboard gagal dirender]', err);
+          const target = document.getElementById('dashboardScopeText');
+          if (target) target.textContent = 'Dashboard gagal dimuat. Silakan buka kembali halaman ini.';
+        } finally {
+          if (!previousIndex) srfIndexCache = null;
+        }
+      }, 35);
     };
   }
 
