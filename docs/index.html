@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.24</title>
+<title>SRF Management Workspace v1.25</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -410,6 +410,65 @@ body.auth-locked > main {
   pointer-events: none;
   z-index: 5;
 }
+
+/* SRF Input Performance Board v1.25 */
+.srf-performance-board{margin-top:14px;padding:15px;border:1px solid #d8e5e9;border-radius:14px;background:linear-gradient(145deg,#fff 0%,#f6fbfa 100%);box-shadow:0 8px 22px rgba(23,48,67,.06);display:grid;gap:13px}
+.srf-perf-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.srf-perf-title{font-size:14px;font-weight:850;color:#17394c;letter-spacing:.1px}
+.srf-perf-subtitle{font-size:10px;color:#6d7d8e;margin-top:3px;line-height:1.45}
+.srf-perf-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.srf-perf-tabs{display:inline-flex;padding:3px;border:1px solid #dce6e9;background:#eef4f5;border-radius:9px;gap:2px}
+.srf-perf-tabs button{border:0;background:transparent;color:#536b79;padding:6px 9px;border-radius:7px;font-size:10px;font-weight:800;cursor:pointer}
+.srf-perf-tabs button.active{background:#173f52;color:#fff;box-shadow:0 2px 5px #173f5228}
+.srf-perf-date{border:1px solid #d5e0e6;border-radius:8px;padding:7px 9px;background:#fff;color:#294355;font:11px Inter,Segoe UI,Arial,sans-serif}
+.srf-perf-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.srf-perf-kpi{border:1px solid #e1eaed;background:#fff;border-radius:10px;padding:10px 11px;min-width:0}
+.srf-perf-kpi span{display:block;font-size:9px;font-weight:800;letter-spacing:.45px;text-transform:uppercase;color:#70828e}
+.srf-perf-kpi strong{display:block;font-size:21px;line-height:1.2;margin-top:4px;color:#19394d;font-variant-numeric:tabular-nums}
+.srf-perf-kpi small{display:block;font-size:9px;color:#71818d;margin-top:2px}
+.srf-perf-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(250px,.9fr);gap:11px}
+.srf-perf-card{border:1px solid #e1eaed;background:#fff;border-radius:11px;padding:12px;min-width:0}
+.srf-perf-card-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px;font-size:11px;font-weight:850;color:#294355}
+.srf-perf-chip{display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;background:#edf5f5;color:#26746e;font-size:9px;font-weight:850;white-space:nowrap}
+.srf-perf-personal{background:linear-gradient(135deg,#15384c,#17665f);border:0;color:#fff}
+.srf-perf-personal .srf-perf-card-title{color:#fff}
+.srf-perf-personal .srf-perf-muted{color:#c7dedc}
+.srf-perf-personal-name{font-size:17px;font-weight:900;letter-spacing:.1px;margin:3px 0 7px}
+.srf-perf-personal-count{display:flex;align-items:baseline;gap:6px}
+.srf-perf-personal-count strong{font-size:34px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.srf-perf-personal-count span{font-size:11px;color:#d0e6e2}
+.srf-perf-track{height:9px;border-radius:99px;background:#eaf0f2;overflow:hidden}
+.srf-perf-track span{height:100%;display:block;border-radius:99px;background:linear-gradient(90deg,#22a58f,#72d1aa);min-width:0;transition:width .25s ease}
+.srf-perf-personal .srf-perf-track{background:#ffffff30;margin:10px 0 7px}
+.srf-perf-personal .srf-perf-track span{background:linear-gradient(90deg,#a9efce,#fff)}
+.srf-perf-note{font-size:10px;line-height:1.45;color:#6d7d8e}
+.srf-perf-personal .srf-perf-note{color:#e2f1ed}
+.srf-perf-ranking{display:grid;gap:10px}
+.srf-perf-rank-row{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:8px;align-items:center}
+.srf-perf-medal{font-size:17px;text-align:center}
+.srf-perf-rank-main{min-width:0}
+.srf-perf-rank-name{font-size:10px;font-weight:850;color:#294355;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.srf-perf-rank-meta{font-size:9px;color:#748592;margin-top:2px}
+.srf-perf-rank-value{font-size:11px;font-weight:900;color:#203e51;white-space:nowrap;font-variant-numeric:tabular-nums}
+.srf-perf-rank-bar{height:6px;margin-top:5px;border-radius:99px;overflow:hidden;background:#edf2f4}
+.srf-perf-rank-bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#239a8d,#73c7ac)}
+.srf-perf-empty{padding:14px 8px;text-align:center;color:#758692;font-size:10px;line-height:1.5}
+.srf-perf-detail{border:1px solid #e1eaed;background:#fff;border-radius:11px;padding:11px 12px}
+.srf-perf-detail-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.srf-perf-detail-head strong{font-size:10px;color:#294355}
+.srf-perf-detail-head span{font-size:9px;color:#778995}
+.srf-perf-table-wrap{overflow:auto;max-height:230px}
+.srf-perf-table{width:100%;min-width:420px;border-collapse:collapse;font-size:10px}
+.srf-perf-table th{position:sticky;top:0;background:#f3f7f8;color:#667b88;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.35px;padding:7px 8px;border-bottom:1px solid #e5edef;white-space:nowrap}
+.srf-perf-table td{padding:8px;border-bottom:1px solid #eff3f4;color:#385164;white-space:nowrap}
+.srf-perf-table tr:last-child td{border-bottom:0}
+.srf-perf-table td:last-child,.srf-perf-table th:last-child{text-align:right}
+.srf-perf-badge{display:inline-flex;align-items:center;border-radius:999px;padding:3px 7px;font-size:8px;font-weight:900;letter-spacing:.25px;background:#e8f6ef;color:#16734c}
+.srf-perf-badge.neutral{background:#edf3f6;color:#607583}
+.srf-perf-badge.warn{background:#fff3e4;color:#99580f}
+@media(max-width:720px){.srf-perf-grid{grid-template-columns:1fr}.srf-perf-kpis{gap:6px}.srf-perf-kpi{padding:9px}.srf-perf-kpi strong{font-size:18px}.srf-perf-controls{width:100%;justify-content:space-between}.srf-perf-tabs{flex:1}.srf-perf-tabs button{flex:1}.srf-perf-date{max-width:145px}}
+@media(max-width:420px){.srf-performance-board{padding:10px}.srf-perf-kpis{grid-template-columns:1fr 1fr}.srf-perf-kpi:last-child{grid-column:1/-1}.srf-perf-head{display:grid}.srf-perf-controls{justify-content:flex-start}.srf-perf-personal-count strong{font-size:30px}}
+
 </style>
 </head>
 <body>
@@ -600,7 +659,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.24 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.25 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -4653,7 +4712,57 @@ render();
     setTimeout(renderTimInputAuditTable, 60);
   }, true);
 
-  // 2. Fungsi pembuat tabel Log Input Harian di dalam #dashboardWorkflow
+  // 2. SRF Input Performance Board + rincian audit checklist.
+  // Target dihitung dari nomor SRF unik per operator; Estimasi + Aktual pada SRF yang sama
+  // tidak menggandakan kredit input pada hari dan operator yang sama.
+  const DAILY_SRF_TARGET = 60;
+  let performancePeriod = 'day';
+  let performanceAnchorDate = getTodayLocalISO();
+
+  function performancePeriodRange(anchor, period) {
+    const parts = String(anchor || getTodayLocalISO()).split('-').map(Number);
+    const date = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+    const toISO = d => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
+    };
+    if (period === 'week') {
+      const start = new Date(date);
+      const day = (start.getDay() + 6) % 7;
+      start.setDate(start.getDate() - day);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 6);
+      return {start:toISO(start),end:toISO(end)};
+    }
+    if (period === 'month') {
+      const start = new Date(date.getFullYear(), date.getMonth(), 1);
+      const end = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+      return {start:toISO(start),end:toISO(end)};
+    }
+    const one = toISO(date);
+    return {start:one,end:one};
+  }
+
+  function performancePeriodLabel(range, period, anchor) {
+    if (period === 'day') return typeof formatReportDate === 'function' ? formatReportDate(anchor) : anchor;
+    if (period === 'week') {
+      const a = typeof formatReportDate === 'function' ? formatReportDate(range.start) : range.start;
+      const b = typeof formatReportDate === 'function' ? formatReportDate(range.end) : range.end;
+      return a + ' – ' + b;
+    }
+    const parts = String(anchor).split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, 1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+  }
+
+  function performanceBadge(count) {
+    if (count >= DAILY_SRF_TARGET) return '<span class="srf-perf-badge">TARGET TERCAPAI</span>';
+    if (count >= 30) return '<span class="srf-perf-badge warn">TINGGAL ' + dashboardFmt(DAILY_SRF_TARGET - count) + ' SRF</span>';
+    if (count > 0) return '<span class="srf-perf-badge neutral">SEDANG BERPROSES</span>';
+    return '<span class="srf-perf-badge neutral">BELUM ADA INPUT</span>';
+  }
+
   function renderTimInputAuditTable() {
     const wfEl = document.getElementById('dashboardWorkflow');
     if (!wfEl) return;
@@ -4661,71 +4770,176 @@ render();
     const oldBox = document.getElementById('timInputAuditBox');
     if (oldBox) oldBox.remove();
 
-    const filtered = typeof dashboardFilterRecords === 'function'
-      ? dashboardFilterRecords()
-      : { items: Array.isArray(records) ? records : [] };
-    const items = filtered.items || [];
+    const allRecords = Array.isArray(records) ? records : [];
+    const byDayOperator = new Map();
+    const operatorNames = new Set();
 
-    const statsMap = new Map();
-    function recordAction(dateStr, operatorStr, type) {
-      if (!operatorStr) return;
-      const op = String(operatorStr).trim().toUpperCase();
-      const dt = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '')) ? dateStr : 'Tanpa Tanggal';
-      const key = dt + '||' + op;
-      if (!statsMap.has(key)) {
-        statsMap.set(key, { date: dt, operator: op, est: 0, act: 0 });
+    function recordAction(dateStr, operatorStr, type, record) {
+      const op = String(operatorStr || '').trim().toUpperCase();
+      if (!op || op === 'UNKNOWN') return;
+      const srf = typeof srfKey === 'function' ? srfKey(record && record.srf) : '';
+      if (!srf) return;
+      const rawDate = String(dateStr || '').trim();
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : 'Tanpa Tanggal';
+      const key = date + '||' + op;
+      if (!byDayOperator.has(key)) {
+        byDayOperator.set(key,{date,operator:op,est:new Set(),act:new Set(),srfs:new Set()});
       }
-      statsMap.get(key)[type]++;
+      const row = byDayOperator.get(key);
+      row.srfs.add(srf);
+      row[type].add(srf);
+      operatorNames.add(op);
     }
 
-    items.forEach(r => {
+    allRecords.forEach(r => {
       if (r.estimasiDone && r.estimasiBy) {
-        recordAction(r.estimasiAt || r.reportDate, r.estimasiBy, 'est');
+        recordAction(r.estimasiAt || r.reportDate, r.estimasiBy, 'est', r);
       }
       if (r.aktualDone && r.aktualBy) {
-        recordAction(r.aktualAt || r.reportDate, r.aktualBy, 'act');
+        recordAction(r.aktualAt || r.reportDate, r.aktualBy, 'act', r);
       }
     });
 
-    const rows = [...statsMap.values()].sort((a, b) => {
-      if (a.date === b.date) return a.operator.localeCompare(b.operator);
-      if (a.date === 'Tanpa Tanggal') return 1;
-      if (b.date === 'Tanpa Tanggal') return -1;
-      return b.date.localeCompare(a.date);
+    const activeUser = getActiveTimInputUser();
+    if (activeUser && activeUser !== 'UNKNOWN') operatorNames.add(activeUser);
+
+    const range = performancePeriodRange(performanceAnchorDate,performancePeriod);
+    const periodRows = [...byDayOperator.values()].filter(row =>
+      row.date !== 'Tanpa Tanggal' && row.date >= range.start && row.date <= range.end
+    );
+
+    const aggregate = new Map();
+    const teamSrfs = new Set();
+    periodRows.forEach(row => {
+      if (!aggregate.has(row.operator)) {
+        aggregate.set(row.operator,{operator:row.operator,srfs:new Set(),est:new Set(),act:new Set(),days:new Set()});
+      }
+      const op = aggregate.get(row.operator);
+      row.srfs.forEach(x => {op.srfs.add(x);teamSrfs.add(x);});
+      row.est.forEach(x => op.est.add(x));
+      row.act.forEach(x => op.act.add(x));
+      if (row.srfs.size) op.days.add(row.date);
     });
 
-    const box = document.createElement('div');
-    box.id = 'timInputAuditBox';
-    box.className = 'workflow-daily-box';
+    const ranking = [...operatorNames].map(name => {
+      const existing = aggregate.get(name);
+      return existing || {operator:name,srfs:new Set(),est:new Set(),act:new Set(),days:new Set()};
+    }).sort((a,b) => b.srfs.size - a.srfs.size || a.operator.localeCompare(b.operator,'id-ID'));
 
-    if (!rows.length) {
-      box.innerHTML =
-        '<div class="workflow-daily-title"><span>Log Input Harian (Tim Input)</span><span>0 aktivitas</span></div>' +
-        '<div class="dash-empty" style="padding:8px 4px;">Belum ada checklist Estimasi/Aktual yang tercatat pada data yang tampil.</div>';
+    const contributors = ranking.filter(x => x.srfs.size > 0).length;
+    const reached = ranking.filter(x => x.srfs.size >= DAILY_SRF_TARGET).length;
+    const totalPeriodInputs = ranking.reduce((sum,x) => sum + x.srfs.size,0);
+    const myStats = ranking.find(x => x.operator === activeUser) ||
+      {operator:activeUser || 'Belum login',srfs:new Set(),est:new Set(),act:new Set(),days:new Set()};
+    const myCount = myStats.srfs.size;
+    const myPct = performancePeriod === 'day'
+      ? Math.min(100,Math.round(myCount / DAILY_SRF_TARGET * 100))
+      : 0;
+    const periodLabel = performancePeriodLabel(range,performancePeriod,performanceAnchorDate);
+    const countUnit = performancePeriod === 'day' ? 'SRF hari ini' : (performancePeriod === 'week' ? 'SRF minggu ini' : 'SRF bulan ini');
+
+    const medals = ['🥇','🥈','🥉'];
+    const rankHtml = ranking.length
+      ? ranking.map((row,index) => {
+          const count = row.srfs.size;
+          const width = performancePeriod === 'day'
+            ? Math.min(100,count / DAILY_SRF_TARGET * 100)
+            : (ranking[0].srfs.size ? count / ranking[0].srfs.size * 100 : 0);
+          const meta = performancePeriod === 'day'
+            ? (count >= DAILY_SRF_TARGET ? 'Target 60 SRF tercapai' : dashboardFmt(Math.max(0,DAILY_SRF_TARGET-count)) + ' SRF menuju target')
+            : dashboardFmt(row.days.size) + ' hari aktif · rata-rata ' + dashboardFmt(row.days.size ? count / row.days.size : 0,1) + ' SRF/hari aktif';
+          return '<div class="srf-perf-rank-row">' +
+            '<div class="srf-perf-medal">' + (medals[index] || ('#' + (index + 1))) + '</div>' +
+            '<div class="srf-perf-rank-main"><div class="srf-perf-rank-name">' + esc(row.operator) +
+              (row.operator === activeUser ? '<span class="srf-perf-chip">ANDA</span>' : '') +
+            '</div><div class="srf-perf-rank-meta">' + esc(meta) + '</div>' +
+            '<div class="srf-perf-rank-bar"><span style="width:' + width + '%"></span></div></div>' +
+            '<div class="srf-perf-rank-value">' + dashboardFmt(count) + '</div></div>';
+        }).join('')
+      : '<div class="srf-perf-empty">Belum ada aktivitas checklist pada periode ini. Mulai tandai Estimasi atau Aktual setelah pekerjaan diperiksa.</div>';
+
+    let personalNote = '';
+    if (performancePeriod === 'day') {
+      if (myCount >= DAILY_SRF_TARGET) {
+        personalNote = 'Luar biasa! Target harian ' + dashboardFmt(DAILY_SRF_TARGET) + ' SRF sudah tercapai. Terima kasih atas kontribusinya.';
+      } else if (myCount >= 30) {
+        personalNote = 'Sudah melewati setengah target. Tinggal ' + dashboardFmt(DAILY_SRF_TARGET-myCount) + ' SRF lagi untuk mencapai target hari ini.';
+      } else if (myCount > 0) {
+        personalNote = 'Awal yang bagus. Setiap SRF yang diproses membawa tim lebih dekat ke target 60 SRF.';
+      } else {
+        personalNote = 'Belum ada SRF yang tercatat atas nama Anda pada tanggal ini. Satu input pertama adalah langkah awal.';
+      }
     } else {
-      const tbody = rows.map(row => {
-        const labelTgl = row.date === 'Tanpa Tanggal'
-          ? 'Tanpa Tanggal'
-          : (typeof formatReportDate === 'function' ? formatReportDate(row.date) : row.date);
-        return '<tr>' +
-          '<td>' + esc(labelTgl) + '</td>' +
-          '<td><strong>' + esc(row.operator) + '</strong></td>' +
-          '<td>' + dashboardFmt(row.est) + '</td>' +
-          '<td>' + dashboardFmt(row.act) + '</td>' +
-          '<td><strong>' + dashboardFmt(row.est + row.act) + '</strong></td>' +
-          '</tr>';
-      }).join('');
-
-      box.innerHTML =
-        '<div class="workflow-daily-title"><span>Log Input Harian (Tim Input)</span><span>' + dashboardFmt(rows.length) + ' baris</span></div>' +
-        '<div class="workflow-daily-wrap"><table class="workflow-daily-table"><thead><tr>' +
-        '<th>Tanggal Input</th><th>Operator</th><th>Estimasi</th><th>Aktual</th><th>Total Aksi</th>' +
-        '</tr></thead><tbody>' + tbody + '</tbody></table></div>';
+      personalNote = dashboardFmt(myStats.days.size) + ' hari aktif pada periode ini · rata-rata ' +
+        dashboardFmt(myStats.days.size ? myCount / myStats.days.size : 0,1) + ' SRF per hari aktif.';
     }
 
-    wfEl.appendChild(box);
-  }
+    const personalProgress = performancePeriod === 'day'
+      ? '<div class="srf-perf-track"><span style="width:' + myPct + '%"></span></div><div class="srf-perf-note">' + esc(personalNote) + '</div>'
+      : '<div class="srf-perf-note">' + esc(personalNote) + '</div>';
+    const personalBadge = performancePeriod === 'day'
+      ? performanceBadge(myCount)
+      : '<span class="srf-perf-badge neutral">' + dashboardFmt(myStats.days.size) + ' HARI AKTIF</span>';
 
+    const detailRows = periodRows.slice().sort((a,b) =>
+      b.date.localeCompare(a.date) || a.operator.localeCompare(b.operator,'id-ID')
+    );
+    const detailBody = detailRows.length
+      ? detailRows.map(row => {
+          const dateLabel = typeof formatReportDate === 'function' ? formatReportDate(row.date) : row.date;
+          return '<tr><td>' + esc(dateLabel) + '</td><td><strong>' + esc(row.operator) + '</strong></td>' +
+            '<td>' + dashboardFmt(row.est.size) + '</td><td>' + dashboardFmt(row.act.size) + '</td>' +
+            '<td><strong>' + dashboardFmt(row.srfs.size) + '</strong></td></tr>';
+        }).join('')
+      : '<tr><td colspan="5" style="text-align:center;color:#7b8b95;padding:13px;">Belum ada rincian audit pada periode ini.</td></tr>';
+
+    const periodTabs = [
+      ['day','Harian'],['week','Mingguan'],['month','Bulanan']
+    ].map(([value,label]) =>
+      '<button type="button" data-performance-period="' + value + '" class="' + (performancePeriod === value ? 'active' : '') + '">' + label + '</button>'
+    ).join('');
+
+    const board = document.createElement('section');
+    board.className = 'srf-performance-board';
+    board.innerHTML =
+      '<div class="srf-perf-head"><div><div class="srf-perf-title">🏆 SRF Input Performance Board</div>' +
+        '<div class="srf-perf-subtitle">Pencapaian Tim Input · Target individu ' + dashboardFmt(DAILY_SRF_TARGET) + ' SRF unik per hari · ' + esc(periodLabel) + '</div></div>' +
+        '<div class="srf-perf-controls"><div class="srf-perf-tabs" role="group" aria-label="Periode leaderboard">' + periodTabs + '</div>' +
+          '<input class="srf-perf-date" id="timInputPerformanceDate" type="date" value="' + esc(performanceAnchorDate) + '" aria-label="Tanggal acuan leaderboard" title="Pilih tanggal acuan harian, mingguan, atau bulanan"></div></div>' +
+      '<div class="srf-perf-kpis">' +
+        '<div class="srf-perf-kpi"><span>SRF unik tim</span><strong>' + dashboardFmt(teamSrfs.size) + '</strong><small>Nomor SRF berbeda pada periode ini</small></div>' +
+        '<div class="srf-perf-kpi"><span>Kontributor aktif</span><strong>' + dashboardFmt(contributors) + '</strong><small>Operator dengan checklist tercatat</small></div>' +
+        '<div class="srf-perf-kpi"><span>' + (performancePeriod === 'day' ? 'Target tercapai' : 'Total SRF per operator') + '</span><strong>' + (performancePeriod === 'day' ? dashboardFmt(reached) + '/' + dashboardFmt(contributors) : dashboardFmt(totalPeriodInputs)) + '</strong><small>' + (performancePeriod === 'day' ? 'Kontributor yang mencapai 60 SRF' : 'Akumulasi SRF unik tiap operator') + '</small></div>' +
+      '</div>' +
+      '<div class="srf-perf-grid">' +
+        '<div class="srf-perf-card"><div class="srf-perf-card-title"><span>Leaderboard ' + (performancePeriod === 'day' ? 'Harian' : performancePeriod === 'week' ? 'Mingguan' : 'Bulanan') + '</span><span class="srf-perf-chip">' + (performancePeriod === 'day' ? 'TARGET 60' : esc(periodLabel)) + '</span></div>' +
+          '<div class="srf-perf-ranking">' + rankHtml + '</div></div>' +
+        '<div class="srf-perf-card srf-perf-personal"><div class="srf-perf-card-title"><span>Kontribusi Anda</span>' + personalBadge + '</div>' +
+          '<div class="srf-perf-personal-name">' + esc(myStats.operator) + '</div>' +
+          '<div class="srf-perf-personal-count"><strong>' + dashboardFmt(myCount) + '</strong><span>' + esc(countUnit) + (performancePeriod === 'day' ? ' / ' + dashboardFmt(DAILY_SRF_TARGET) : '') + '</span></div>' +
+          personalProgress +
+          '<div class="srf-perf-note" style="margin-top:8px;">Estimasi: ' + dashboardFmt(myStats.est.size) + ' · Aktual: ' + dashboardFmt(myStats.act.size) + '</div></div>' +
+      '</div>' +
+      '<div class="srf-perf-detail"><div class="srf-perf-detail-head"><strong>Rincian checklist per tanggal dan operator</strong><span>' + dashboardFmt(detailRows.length) + ' baris · Estimasi dan Aktual dihitung terpisah</span></div>' +
+        '<div class="srf-perf-table-wrap"><table class="srf-perf-table"><thead><tr><th>Tanggal Input</th><th>Operator</th><th>Estimasi</th><th>Aktual</th><th>SRF Unik</th></tr></thead><tbody>' + detailBody + '</tbody></table></div></div>' +
+      '<div class="srf-perf-note">Perhitungan berdasarkan checklist Estimasi/Aktual yang telah ditandai. Nomor SRF yang sama oleh operator yang sama dihitung satu kali dalam periode yang sama, meskipun kedua checklist selesai.</div>';
+
+    wfEl.appendChild(board);
+
+    board.querySelectorAll('[data-performance-period]').forEach(button => {
+      button.addEventListener('click',() => {
+        performancePeriod = button.getAttribute('data-performance-period') || 'day';
+        renderTimInputAuditTable();
+      });
+    });
+    const dateInput = board.querySelector('#timInputPerformanceDate');
+    if (dateInput) {
+      dateInput.addEventListener('change',() => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) performanceAnchorDate = dateInput.value;
+        renderTimInputAuditTable();
+      });
+    }
+  }
   // 3. Pantau langsung perubahan isi #dashboardWorkflow menggunakan MutationObserver
   // Ini menjamin tabel audit SELALU muncul setiap kali Dashboard dirender oleh fungsi mana pun!
   const wfContainer = document.getElementById('dashboardWorkflow');
