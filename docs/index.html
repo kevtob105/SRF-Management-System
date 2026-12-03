@@ -2609,9 +2609,10 @@ render();
     const banner = document.getElementById('conflictBanner');
     if (!banner) return;
 
+    const isExcludedConflictRecord = r => srfKey(r?.srf) === 'jlmarine';
     const relevantKeys = new Set(
       (sourceItems || [])
-        .filter(r => !isJlMarine(r))
+        .filter(r => !isExcludedConflictRecord(r))
         .map(r => srfKey(r.srf))
         .filter(Boolean)
     );
@@ -2620,7 +2621,7 @@ render();
     // tetapi hanya tampilkan konflik yang terkait hasil filter saat ini.
     (records || []).forEach(r => {
       const key = srfKey(r.srf);
-      if (!key || !relevantKeys.has(key) || isJlMarine(r)) return;
+      if (!key || !relevantKeys.has(key) || isExcludedConflictRecord(r)) return;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(r);
     });
