@@ -4846,7 +4846,7 @@ render();
             ? Math.min(100,count / DAILY_SRF_TARGET * 100)
             : (ranking[0].srfs.size ? count / ranking[0].srfs.size * 100 : 0);
           const meta = performancePeriod === 'day'
-            ? (count >= DAILY_SRF_TARGET ? 'Target 60 SRF tercapai' : dashboardFmt(Math.max(0,DAILY_SRF_TARGET-count)) + ' SRF menuju target')
+            ? (count >= DAILY_SRF_TARGET ? 'Target 70 SRF tercapai' : dashboardFmt(Math.max(0,DAILY_SRF_TARGET-count)) + ' SRF menuju target')
             : dashboardFmt(row.days.size) + ' hari aktif · rata-rata ' + dashboardFmt(row.days.size ? count / row.days.size : 0,1) + ' SRF/hari aktif';
           return '<div class="srf-perf-rank-row">' +
             '<div class="srf-perf-medal">' + (medals[index] || ('#' + (index + 1))) + '</div>' +
@@ -4865,7 +4865,7 @@ render();
       } else if (myCount >= 30) {
         personalNote = 'Sudah melewati setengah target. Tinggal ' + dashboardFmt(DAILY_SRF_TARGET-myCount) + ' SRF lagi untuk mencapai target hari ini.';
       } else if (myCount > 0) {
-        personalNote = 'Awal yang bagus. Setiap SRF yang diproses membawa tim lebih dekat ke target 60 SRF.';
+        personalNote = 'Awal yang bagus. Setiap SRF yang diproses membawa tim lebih dekat ke target 70 SRF.';
       } else {
         personalNote = 'Belum ada SRF yang tercatat atas nama Anda pada tanggal ini. Satu input pertama adalah langkah awal.';
       }
@@ -4913,7 +4913,7 @@ render();
         '<div class="srf-perf-kpi"><span>' + (performancePeriod === 'day' ? 'Target tercapai' : 'Total SRF per operator') + '</span><strong>' + (performancePeriod === 'day' ? dashboardFmt(reached) + '/' + dashboardFmt(contributors) : dashboardFmt(totalPeriodInputs)) + '</strong><small>' + (performancePeriod === 'day' ? 'Kontributor yang mencapai 60 SRF' : 'Akumulasi SRF unik tiap operator') + '</small></div>' +
       '</div>' +
       '<div class="srf-perf-grid">' +
-        '<div class="srf-perf-card"><div class="srf-perf-card-title"><span>Leaderboard ' + (performancePeriod === 'day' ? 'Harian' : performancePeriod === 'week' ? 'Mingguan' : 'Bulanan') + '</span><span class="srf-perf-chip">' + (performancePeriod === 'day' ? 'TARGET 60' : esc(periodLabel)) + '</span></div>' +
+        '<div class="srf-perf-card"><div class="srf-perf-card-title"><span>Leaderboard ' + (performancePeriod === 'day' ? 'Harian' : performancePeriod === 'week' ? 'Mingguan' : 'Bulanan') + '</span><span class="srf-perf-chip">' + (performancePeriod === 'day' ? 'TARGET 70' : esc(periodLabel)) + '</span></div>' +
           '<div class="srf-perf-ranking">' + rankHtml + '</div></div>' +
         '<div class="srf-perf-card srf-perf-personal"><div class="srf-perf-card-title"><span>Kontribusi Anda</span>' + personalBadge + '</div>' +
           '<div class="srf-perf-personal-name">' + esc(myStats.operator) + '</div>' +
