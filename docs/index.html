@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.23</title>
+<title>SRF Management Workspace v1.24</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -600,7 +600,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.23 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.24 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -2609,10 +2609,18 @@ render();
     const banner = document.getElementById('conflictBanner');
     if (!banner) return;
 
+    const relevantKeys = new Set(
+      (sourceItems || [])
+        .filter(r => !isJlMarine(r))
+        .map(r => srfKey(r.srf))
+        .filter(Boolean)
+    );
     const groups = new Map();
-    (sourceItems || []).forEach(r => {
+    // Pakai seluruh data untuk melengkapi pasangan konflik lintas-reporter,
+    // tetapi hanya tampilkan konflik yang terkait hasil filter saat ini.
+    (records || []).forEach(r => {
       const key = srfKey(r.srf);
-      if (!key) return;
+      if (!key || !relevantKeys.has(key) || isJlMarine(r)) return;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(r);
     });
@@ -3343,6 +3351,23 @@ render();
     }
   }
 
+  // Filter otomatis berdasarkan akun yang login. Akun TIM INPUT dan KEVIN
+  // memiliki cakupan seperti operator input sehingga tidak dipersempit ke satu reporter.
+  window.applyReporterDropdownFilterForAccount = function(account) {
+    const clean = String(account || '').trim().toUpperCase();
+    const inputAccounts = new Set([
+      'TIM INPUT - ISAN',
+      'TIM INPUT - RONALDO',
+      'TIM INPUT - RAHMA',
+      'KEVIN'
+    ]);
+    selectedReporters.clear();
+    if (clean && !inputAccounts.has(clean)) {
+      selectedReporters.add(clean.toLowerCase());
+    }
+    renderReporterDropdownOptions();
+  };
+
   // Toggle buka/tutup menu dropdown reporter
   const repBtn = document.getElementById('reporterFilterBtn');
   const repMenu = document.getElementById('reporterDropdownMenu');
@@ -3512,6 +3537,9 @@ render();
   // Cek apakah operator aktif memiliki izin untuk berinteraksi dengan record target
   function ensureCrossReporterPermission(actionType, sourceRec, targetRec) {
     const me = getActiveOperator();
+    if (['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN'].includes(me)) {
+      return true;
+    }
     const targetReps = recordReportersUpper(targetRec);
     const sourceReps = recordReportersUpper(sourceRec);
 
@@ -3609,6 +3637,7 @@ render();
   const REPORTER_PINS = {
     'TIM INPUT - ISAN': '9901',
     'TIM INPUT - RONALDO': '9902',
+    'TIM INPUT - RAHMA': '9903',
     'KEVIN': '1001',
     'DAVID': '1002',
     'ALDI': '1003',
@@ -3618,7 +3647,7 @@ render();
     'STEVEN': '1007'
   };
 
-  const PRIVILEGED_OPERATORS = new Set(['TIM INPUT - ISAN', 'TIM INPUT - RONALDO']);
+  const PRIVILEGED_OPERATORS = new Set(['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN']);
   const ACCOUNT_LIST = Object.keys(REPORTER_PINS);
 
   function normName(v) {
@@ -4735,7 +4764,7 @@ render();
     'STEVEN': '1007'
   };
 
-  const PRIVILEGED_SET = new Set(['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA']);
+  const PRIVILEGED_SET = new Set(['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN']);
   const ACCOUNTS = Object.keys(DEFAULT_PINS);
 
   function normAcct(v) {
@@ -4959,6 +4988,9 @@ render();
 
     ensureHeaderAccountControls(clean);
     applyInputLockForAccount(clean);
+    if (typeof window.applyReporterDropdownFilterForAccount === 'function') {
+      window.applyReporterDropdownFilterForAccount(clean);
+    }
 
     // Mulai membaca cache, merender data, dan menyinkronkan cloud setelah login.
     if (typeof startSrfWorkspace === 'function') startSrfWorkspace();
