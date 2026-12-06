@@ -310,6 +310,24 @@ textarea{width:100%;min-height:220px;resize:vertical;border:1px solid #cbd8e0;bo
   filter: brightness(1.04);
   transform: translateY(-1px);
 }
+.srf-login-loading{
+  position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;
+  padding:24px;background:rgba(9,28,43,.72);backdrop-filter:blur(4px);
+}
+.srf-login-loading[hidden]{display:none!important}
+.srf-login-loading-card{
+  display:flex;flex-direction:column;align-items:center;gap:14px;min-width:220px;
+  padding:28px 32px;border:1px solid #d9e8eb;border-radius:18px;background:#fff;
+  box-shadow:0 18px 55px rgba(0,0,0,.24);text-align:center;
+}
+.srf-login-spinner{
+  width:46px;height:46px;border:4px solid #dcebea;border-top-color:#0d8b83;
+  border-radius:50%;animation:srfLoginSpin .8s linear infinite;
+}
+.srf-login-loading-title{font-size:14px;font-weight:800;color:#173448}
+.srf-login-loading-message{font-size:12px;color:#718391}
+@keyframes srfLoginSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.srf-login-spinner{animation-duration:1.8s}}
 .auth-foot {
   margin-top: 14px;
   text-align: center;
@@ -498,6 +516,13 @@ body.auth-locked > main {
         <button type="submit" class="auth-submit">Masuk ke Workspace</button>
       </form>
       <div class="auth-foot">Akses dibatasi berdasarkan peran Reporter & Tim Input</div>
+    </div>
+  </div>
+  <div class="srf-login-loading" id="srfLoginLoading" role="status" aria-live="polite" hidden>
+    <div class="srf-login-loading-card">
+      <div class="srf-login-spinner" aria-hidden="true"></div>
+      <div class="srf-login-loading-title">Sedang masuk ke workspace</div>
+      <div class="srf-login-loading-message" id="srfLoginLoadingMessage">Memverifikasi akun Anda...</div>
     </div>
   </div>
   <div class="pin-modal-backdrop" id="customPinModal" role="dialog" aria-modal="true" aria-labelledby="customPinTitle" hidden>
@@ -4426,7 +4451,18 @@ render();
  let activeUser='',activeRole='',mustChangePin=false,modalMandatory=false,modalTargetAccount='';
  function normAcct(v){return String(v||'').trim().toUpperCase().replace(/\s+/g,' ');}
  function saveServerToken(token){srfServerToken=String(token||'');try{if(srfServerToken)sessionStorage.setItem(TOKEN_KEY,srfServerToken);else sessionStorage.removeItem(TOKEN_KEY);}catch(e){}}
- function getSavedServerToken(){try{return sessionStorage.getItem(TOKEN_KEY)||'';}catch(e){return '';}}
+ function getSavedServerToken(){try{return sessionStorage.getItem(TOKEN_KEY)||'';}catch(e){}}
+ function showLoginLoading(message){
+  const overlay=document.getElementById('srfLoginLoading'),label=document.getElementById('srfLoginLoadingMessage');
+  if(label&&message)label.textContent=message;
+  if(overlay)overlay.hidden=false;
+ }
+ function updateLoginLoading(message){
+  const label=document.getElementById('srfLoginLoadingMessage');if(label&&message)label.textContent=message;
+ }
+ function hideLoginLoading(){
+  const overlay=document.getElementById('srfLoginLoading');if(overlay)overlay.hidden=true;
+ }
  function applyInputLockForAccount(acct){
   const clean=normAcct(acct),inp=document.getElementById('reporterInput');if(!inp)return;
   if(PRIVILEGED_SET.has(clean)){inp.readOnly=false;inp.style.backgroundColor='';inp.style.color='';inp.style.cursor='';inp.title='TIM INPUT dan KEVIN dapat mengisi nama reporter siapa saja';return;}
@@ -4485,13 +4521,16 @@ render();
  }
  async function unlockWorkspace(acct,role){
   mustChangePin=false;applyAccountToWorkspace(acct,role);
+  updateLoginLoading('Menyiapkan data dan tampilan workspace...');
   document.getElementById('authGate').hidden=true;document.getElementById('customPinModal').hidden=true;
   document.body.classList.remove('auth-locked');
   if(typeof startSrfWorkspace==='function')startSrfWorkspace();
+  hideLoginLoading();
  }
  async function acceptLoginResponse(data){
   saveServerToken(data.token);applyAccountToWorkspace(data.username,data.role);document.getElementById('authGate').hidden=true;
-  if(data.mustChangePin){mustChangePin=true;document.body.classList.add('auth-locked');openCustomPinModal(data.username,true);return;}
+  if(data.mustChangePin){hideLoginLoading();mustChangePin=true;document.body.classList.add('auth-locked');openCustomPinModal(data.username,true);return;}
+  updateLoginLoading('Login berhasil. Menyiapkan workspace...');
   await unlockWorkspace(data.username,data.role);
  }
  document.getElementById('authTogglePinBtn')?.addEventListener('click',()=>{
@@ -4505,11 +4544,13 @@ render();
   freshForm.addEventListener('submit',async e=>{
    e.preventDefault();const chosen=normAcct(document.getElementById('authUserSelect')?.value),pin=String(document.getElementById('authPinInput')?.value||'');
    const error=document.getElementById('authErrorBox'),submit=freshForm.querySelector('[type="submit"]');if(submit)submit.disabled=true;if(error){error.hidden=true;error.textContent='';}
+   showLoginLoading('Memverifikasi akun Anda...');
    try{
     const data=await srfApiCall({action:'login',username:chosen,pin:pin});
+    updateLoginLoading('Login berhasil. Menyiapkan workspace...');
     await acceptLoginResponse(data);
    }
-   catch(err){if(error){error.textContent=err.message||'Login gagal. Periksa akun dan PIN.';error.hidden=false;}const inp=document.getElementById('authPinInput');if(inp){inp.value='';inp.focus();}}
+   catch(err){hideLoginLoading();if(error){error.textContent=err.message||'Login gagal. Periksa akun dan PIN.';error.hidden=false;}const inp=document.getElementById('authPinInput');if(inp){inp.value='';inp.focus();}}
    finally{if(submit)submit.disabled=false;}
   });
  }
@@ -4531,11 +4572,12 @@ render();
  function clearLocalServerSession(){saveServerToken('');activeUser='';activeRole='';mustChangePin=false;try{sessionStorage.removeItem(VERIFIED_SESSION_KEY);localStorage.removeItem(OPERATOR_KEY);}catch(e){}}
  async function restoreSession(){
   const token=getSavedServerToken();if(!token){showGate();return;}saveServerToken(token);
+  showLoginLoading('Memulihkan sesi dan menyiapkan workspace...');
   try{
    const data=await srfApiCall({action:'session'});saveServerToken(token);applyAccountToWorkspace(data.username,data.role);
-   if(data.mustChangePin){mustChangePin=true;document.getElementById('authGate').hidden=true;document.body.classList.add('auth-locked');openCustomPinModal(data.username,true);return;}
+   if(data.mustChangePin){hideLoginLoading();mustChangePin=true;document.getElementById('authGate').hidden=true;document.body.classList.add('auth-locked');openCustomPinModal(data.username,true);return;}
    await unlockWorkspace(data.username,data.role);
-  }catch(err){clearLocalServerSession();showGate();}
+  }catch(err){hideLoginLoading();clearLocalServerSession();showGate();}
  }
  restoreSession();
 })();
