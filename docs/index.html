@@ -4534,7 +4534,7 @@ render();
     await acceptLoginResponse(data);
     const totalUntilWorkspaceMs = Math.round(performance.now() - loginStartedAt);
     const timingText = '[SRF_LOGIN_TIMING] browserRoundTripMs=' + Math.round(serverRoundTripMs) +
-      ' totalUntilWorkspaceMs=' + totalUntilWorkspaceMs + '\\n[SRF_WORKSPACE_TIMING] initializeMs=' +
+      ' totalUntilWorkspaceMs=' + totalUntilWorkspaceMs + '\n[SRF_WORKSPACE_TIMING] initializeMs=' +
       (Number.isFinite(window.srfWorkspaceInitializeMs) ? window.srfWorkspaceInitializeMs : 'not-measured');
     console.info(timingText);
     showSrfLoginDiagnostics(timingText);
