@@ -314,13 +314,18 @@ function login_(payload) {
     throw authError_('PIN_INVALID', 'Akun atau PIN tidak valid.');
   }
 
+  const loginStartedAt = Date.now();
   const cache = CacheService.getScriptCache();
   const attempts = Number(cache.get(loginRateLimitKey_(username)) || 0);
   if (attempts >= LOGIN_FAIL_LIMIT) {
     throw authError_('RATE_LIMIT', 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.');
   }
 
-  if (!verifyPin_(username, pin)) {
+  const verifyStartedAt = Date.now();
+  const pinValid = verifyPin_(username, pin);
+  const verifyPinMs = Date.now() - verifyStartedAt;
+  if (!pinValid) {
+    Logger.log('[SRF_LOGIN_TIMING] verifyPinMs=' + verifyPinMs + ' result=invalid');
     const failureCount = registerLoginFailure_(username);
     if (failureCount >= LOGIN_FAIL_LIMIT) {
       throw authError_('RATE_LIMIT', 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.');
@@ -329,7 +334,12 @@ function login_(payload) {
   }
 
   clearLoginFailures_(username);
+  const issueStartedAt = Date.now();
   const issued = issueSession_(username);
+  const issueSessionMs = Date.now() - issueStartedAt;
+  Logger.log('[SRF_LOGIN_TIMING] verifyPinMs=' + verifyPinMs +
+    ' issueSessionMs=' + issueSessionMs +
+    ' totalServerMs=' + (Date.now() - loginStartedAt));
   return {
     status: 'ok',
     token: issued.token,
