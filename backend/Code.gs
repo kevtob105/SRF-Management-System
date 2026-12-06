@@ -2,6 +2,7 @@ const SHEET_NAME = 'SRF_Records';
 const ARCHIVE_PREFIX = 'Archive_';
 const CACHE_KEY = 'SRF_RECORDS_CACHE_V3';
 const CACHE_TTL_SEC = 45;
+const DATA_VERSION_KEY = 'SRF_DATA_VERSION_V1';
 
 // Authentication configuration. Roles are enforced here, never from client-supplied fields.
 const SRF_ACCOUNTS = {
@@ -99,10 +100,29 @@ function jsonResponse(payloadObj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function getSrfDataVersion_() {
+  const props = PropertiesService.getScriptProperties();
+  let version = props.getProperty(DATA_VERSION_KEY);
+  if (!version) {
+    version = String(Date.now()) + '-' + Utilities.getUuid();
+    props.setProperty(DATA_VERSION_KEY, version);
+  }
+  return version;
+}
+
+function bumpSrfDataVersion_() {
+  const version = String(Date.now()) + '-' + Utilities.getUuid();
+  PropertiesService.getScriptProperties().setProperty(DATA_VERSION_KEY, version);
+  return version;
+}
+
 function clearRecordsCache() {
   try {
     CacheService.getScriptCache().remove(CACHE_KEY);
   } catch (err) {}
+  // Any successful database mutation changes this small version token.
+  // Clients can poll the token instead of downloading every SRF record repeatedly.
+  bumpSrfDataVersion_();
 }
 
 function normalizeUsername_(value) {
@@ -523,9 +543,16 @@ function doPost(e) {
       throw authError_('PIN_CHANGE_REQUIRED', 'Ubah PIN sementara sebelum mengakses data SRF.');
     }
 
+    if (action === 'version') {
+      return jsonResponse({ status: 'ok', version: getSrfDataVersion_() });
+    }
+
     if (action === 'get') {
+      const version = getSrfDataVersion_();
       const sheet = getSheet(SHEET_NAME);
-      return jsonResponse(readAllRecords_(sheet));
+      const output = readAllRecords_(sheet);
+      output.version = version;
+      return jsonResponse(output);
     }
 
     const lock = LockService.getScriptLock();

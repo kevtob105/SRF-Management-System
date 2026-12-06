@@ -869,8 +869,26 @@ function setSyncStatus(state, text) {
 }
 
 const RECORDS_CACHE_KEY = 'srf-records-cache-v1';
+const CLOUD_VERSION_KEY = 'srf-cloud-version-v1';
+let lastKnownCloudVersion = '';
 let lastCloudRaw = '';        // respons cloud terakhir yang sudah diterapkan (untuk melewati render yang sia-sia)
 let shownFromCache = false;   // true bila daftar awal berasal dari cache lokal
+
+function saveCloudVersion(version) {
+  const value = String(version || '').trim();
+  if (!value) return;
+  lastKnownCloudVersion = value;
+  try { localStorage.setItem(CLOUD_VERSION_KEY, value); } catch (e) {}
+}
+
+function loadCloudVersion() {
+  try {
+    lastKnownCloudVersion = String(localStorage.getItem(CLOUD_VERSION_KEY) || '').trim();
+  } catch (e) {
+    lastKnownCloudVersion = '';
+  }
+  return lastKnownCloudVersion;
+}
 function normalizeCloudRecord(r) {
   const clean = { estimasiDone: false, aktualDone: false, ...r, srf: srfNumber(r.srf) };
   delete clean.jobNumber;
@@ -897,6 +915,7 @@ function loadRecordsCache() {
     if (!data || data.status !== 'ok' || !Array.isArray(data.records) || !data.records.length) return false;
     records = data.records.map(normalizeCloudRecord);
     lastCloudRaw = raw;
+    loadCloudVersion();
     return true;
   } catch (e) { return false; }
 }
@@ -917,6 +936,7 @@ async function fetchFromCloud(silent = false) {
       const data = await srfApiCall({ action: 'get' }, controller.signal);
       const text = JSON.stringify(data);
       clearTimeout(timer);
+      if (data && data.version) saveCloudVersion(data.version);
       if (text === lastCloudRaw && records.length) {
         // Data di server sama dengan yang sudah tampil: tidak perlu parse/render ulang
         shownFromCache = false;
@@ -2001,14 +2021,32 @@ document.querySelectorAll('[data-view-link]').forEach(link=>link.addEventListene
 }));
 let isSyncing = false;
 let syncTimer = null;
+
+// Polling ringan: cek token versi kecil terlebih dahulu. Seluruh dataset hanya
+// diunduh ulang jika ada mutasi di server sejak sinkronisasi terakhir.
+async function checkCloudUpdates() {
+  if (isSyncing || document.hidden) return false;
+  isSyncing = true;
+  try {
+    const status = await srfApiCall({ action: 'version' });
+    const remoteVersion = String(status.version || '').trim();
+    const localVersion = lastKnownCloudVersion || loadCloudVersion();
+    if (!remoteVersion || !localVersion || remoteVersion !== localVersion) {
+      return await fetchFromCloud(true);
+    }
+    return true;
+  } catch (err) {
+    console.warn('[SRF version check] Pemeriksaan versi gagal:', err);
+    return false;
+  } finally {
+    isSyncing = false;
+  }
+}
+
 function scheduleNextSync() {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(async () => {
-    if (!document.hidden && !isSyncing) {
-      isSyncing = true;
-      await fetchFromCloud(true);
-      isSyncing = false;
-    }
+    await checkCloudUpdates();
     scheduleNextSync();
   }, 30000);
 }
@@ -2034,7 +2072,8 @@ function startSrfWorkspace() {
 
   // Cache lokal ditampilkan dahulu; sinkronisasi cloud berjalan di latar belakang.
   if (shownFromCache) {
-    scheduleNextSync();
+    // Tampilkan cache seketika, lalu validasi dengan token versi ringan.
+    checkCloudUpdates().finally(() => scheduleNextSync());
   } else {
     fetchFromCloud(true).then(() => scheduleNextSync());
   }
