@@ -337,16 +337,23 @@ function login_(payload) {
   const issueStartedAt = Date.now();
   const issued = issueSession_(username);
   const issueSessionMs = Date.now() - issueStartedAt;
+  const totalServerMs = Date.now() - loginStartedAt;
   Logger.log('[SRF_LOGIN_TIMING] verifyPinMs=' + verifyPinMs +
     ' issueSessionMs=' + issueSessionMs +
-    ' totalServerMs=' + (Date.now() - loginStartedAt));
+    ' totalServerMs=' + totalServerMs);
   return {
     status: 'ok',
     token: issued.token,
     username: issued.session.username,
     role: issued.session.role,
     mustChangePin: issued.session.mustChangePin,
-    expiresAt: issued.session.expiresAt
+    expiresAt: issued.session.expiresAt,
+    // Non-sensitive performance measurements only; never include PIN/hash/session internals.
+    diagnostics: {
+      verifyPinMs: verifyPinMs,
+      issueSessionMs: issueSessionMs,
+      totalServerMs: totalServerMs
+    }
   };
 }
 
