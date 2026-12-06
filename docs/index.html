@@ -4533,8 +4533,13 @@ render();
     const serverRoundTripMs = performance.now() - loginStartedAt;
     await acceptLoginResponse(data);
     const totalUntilWorkspaceMs = Math.round(performance.now() - loginStartedAt);
+    const serverTiming = data.diagnostics || {};
     const timingText = '[SRF_LOGIN_TIMING] browserRoundTripMs=' + Math.round(serverRoundTripMs) +
-      ' totalUntilWorkspaceMs=' + totalUntilWorkspaceMs + '\n[SRF_WORKSPACE_TIMING] initializeMs=' +
+      ' totalUntilWorkspaceMs=' + totalUntilWorkspaceMs +
+      '\n[SRF_SERVER_TIMING] verifyPinMs=' + (Number.isFinite(Number(serverTiming.verifyPinMs)) ? serverTiming.verifyPinMs : 'not-returned') +
+      ' issueSessionMs=' + (Number.isFinite(Number(serverTiming.issueSessionMs)) ? serverTiming.issueSessionMs : 'not-returned') +
+      ' totalServerMs=' + (Number.isFinite(Number(serverTiming.totalServerMs)) ? serverTiming.totalServerMs : 'not-returned') +
+      '\n[SRF_WORKSPACE_TIMING] initializeMs=' +
       (Number.isFinite(window.srfWorkspaceInitializeMs) ? window.srfWorkspaceInitializeMs : 'not-measured');
     console.info(timingText);
     showSrfLoginDiagnostics(timingText);
