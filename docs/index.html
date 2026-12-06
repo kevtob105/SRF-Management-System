@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.25</title>
+<title>SRF Management Workspace v1.26</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -659,7 +659,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.25 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.26 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -1989,7 +1989,7 @@ Lanjutkan penghapusan?`))return;
  }
 });
 document.getElementById('deleteAllButton').addEventListener('click',async()=>{if(confirm('PERINGATAN: Ini akan menghapus SELURUH laporan di Google Sheets untuk semua anggota tim! Lanjutkan?')){const ok=await syncClearAllCloud();if(ok){records=[];render();}}});
-document.getElementById('recordList').addEventListener('change',async e=>{const box=e.target;if(!box?.dataset?.stage||!box?.dataset?.id)return;const row=records.find(r=>r.id===box.dataset.id);if(!row)return;row[box.dataset.stage+'Done']=box.checked;render();await syncUpsertCloud([row]);});
+document.getElementById('recordList').addEventListener('change',async e=>{const box=e.target;if(!box?.dataset?.stage||!box?.dataset?.id)return;const row=records.find(r=>r.id===box.dataset.id);if(!row)return;row[box.dataset.stage+'Done']=box.checked;row.checklistUpdatedAt=Date.now();render();await syncUpsertCloud([row]);});
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-copy-crew]');if(!button)return;
  const name=button.getAttribute('data-copy-crew')||'';
@@ -2198,8 +2198,8 @@ function renderCore() {
     ['Nama Crew', r => crewEntries(r).map(crewLabel).join(NL)],
     ['Jumlah Crew', r => crewEntries(r).length],
     ['Catatan Konflik', r => compactConflictNotes(r) || '—'],
-    ['Estimasi', r => r.estimasiDone ? 'Sudah' : 'Belum'],
-    ['Aktual', r => isSrfCompleted(r) ? (r.aktualDone ? 'Sudah' : 'Belum') : 'Menunggu Completed']
+    ['Estimasi By', r => r.estimasiDone ? (r.estimasiBy || 'Operator tidak tercatat') : '—'],
+    ['Aktual By', r => r.aktualDone ? (r.aktualBy || 'Operator tidak tercatat') : (isSrfCompleted(r) ? '—' : 'Menunggu Completed')]
   ];
   list.innerHTML = filtered.slice(0, renderState.visibleLimit).map((r, i) => {
     const stage = getInputStageInfo(r);
@@ -2871,8 +2871,9 @@ render();
     // Hentikan listener lama agar kartu tidak langsung hilang seketika tanpa animasi
     e.stopImmediatePropagation();
 
-    // Update data kartu
+    // Update data kartu dan tandai versi checklist terbaru sebelum animasi / sinkronisasi.
     row[box.dataset.stage + 'Done'] = box.checked;
+    row.checklistUpdatedAt = Date.now();
     const toSync = [row];
 
     if (box.dataset.stage === 'estimasi') {
@@ -3368,13 +3369,38 @@ render();
       source.estimasiInherited = true;
     }
 
-    stripLocationConflictNote(source, target);
-    stripLocationConflictNote(target, source);
+    // Temukan seluruh kelompok kartu yang sudah ditautkan manual pada nomor SRF ini.
+    // Semua catatan konflik dalam kelompok tersebut dibersihkan setelah operator
+    // secara eksplisit mengonfirmasi bahwa kartu-kartu itu adalah lanjutan yang sama.
+    const linkedIds = new Set([source.id, target.id]);
+    const pendingIds = [source.id, target.id];
+    while (pendingIds.length) {
+      const currentId = pendingIds.pop();
+      const current = records.find(r => r.id === currentId);
+      if (!current) continue;
+      const directLinks = Array.isArray(current.linkedContinuationIds) ? current.linkedContinuationIds : [];
+      directLinks.forEach(id => {
+        if (!linkedIds.has(id)) {
+          linkedIds.add(id);
+          pendingIds.push(id);
+        }
+      });
+      records.forEach(candidate => {
+        if (srfKey(candidate.srf) !== key || linkedIds.has(candidate.id)) return;
+        const reverseLinks = Array.isArray(candidate.linkedContinuationIds) ? candidate.linkedContinuationIds : [];
+        if (reverseLinks.includes(currentId)) {
+          linkedIds.add(candidate.id);
+          pendingIds.push(candidate.id);
+        }
+      });
+    }
+    const linkedRecords = records.filter(r => linkedIds.has(r.id));
+    linkedRecords.forEach(r => { r.conflictNotes = ''; });
 
-    const saved = await syncUpsertCloud([source, target]);
+    const saved = await syncUpsertCloud(linkedRecords);
     if (saved) {
       render();
-      alert(`Kartu #${srcIdx + 1} dan #${candidates[numPick - 1].idx + 1} kini ditandai sebagai lanjutan kumulatif (status konflik lokasi dibersihkan).`);
+      alert(`Kartu #${srcIdx + 1} dan #${candidates[numPick - 1].idx + 1} kini ditandai sebagai lanjutan kumulatif. Peringatan dan catatan konflik pada kelompok kartu yang ditautkan telah dibersihkan.`);
     }
   };
 
@@ -4671,6 +4697,7 @@ render();
 
   function applyAuditStamp(rec, stage, isChecked, user) {
     if (!rec) return;
+    rec.checklistUpdatedAt = Date.now();
     const byKey = stage + 'By';
     const atKey = stage + 'At';
     if (isChecked) {
@@ -5275,5 +5302,100 @@ render();
   }
 })();
 </script>
+
+<script>
+(function() {
+  // Serialisasi seluruh operasi cloud mencegah GET berkala menimpa POST checklist
+  // yang belum selesai, dan menjaga urutan beberapa perubahan yang dilakukan berdekatan.
+  if (typeof window.fetchFromCloud !== 'function' || typeof window.syncUpsertCloud !== 'function') return;
+
+  const originalFetch = window.fetchFromCloud;
+  const originalUpsert = window.syncUpsertCloud;
+  let cloudQueue = Promise.resolve();
+
+  function cloneRecord(record) {
+    return JSON.parse(JSON.stringify(record));
+  }
+
+  function enqueueCloudOperation(operation) {
+    const task = cloudQueue.then(operation, operation);
+    cloudQueue = task.catch(error => {
+      console.error('[SRF cloud queue]', error);
+      return false;
+    });
+    return task;
+  }
+
+  function applyLocalSnapshots(items) {
+    (items || []).forEach(snapshot => {
+      const index = records.findIndex(r => r.id === snapshot.id);
+      const copy = cloneRecord(snapshot);
+      if (index >= 0) records[index] = copy;
+      else records.push(copy);
+    });
+  }
+
+  window.syncUpsertCloud = function(itemsToSave) {
+    const snapshots = (itemsToSave || []).map(cloneRecord);
+    if (!snapshots.length) return Promise.resolve(true);
+
+    return enqueueCloudOperation(async function() {
+      // Jika ada GET lama yang lebih dulu berjalan, pulihkan perubahan terbaru
+      // dari snapshot event sebelum mengirim POST.
+      applyLocalSnapshots(snapshots);
+      if (typeof render === 'function') render();
+
+      const saved = await originalUpsert(snapshots);
+
+      // Pertahankan status lokal yang baru saja dikirim; jangan biarkan state lama
+      // dari operasi lain menggantikannya selama rangkaian sinkronisasi.
+      applyLocalSnapshots(snapshots);
+      if (typeof render === 'function') render();
+      return saved;
+    });
+  };
+
+  window.fetchFromCloud = function(silent) {
+    return enqueueCloudOperation(async function() {
+      const beforeFetch = new Map(
+        (Array.isArray(records) ? records : []).map(record => [record.id, cloneRecord(record)])
+      );
+      const result = await originalFetch(silent);
+
+      if (result && Array.isArray(records)) {
+        const protectedFields = [
+          'estimasiDone','estimasiBy','estimasiAt','estimasiInherited',
+          'aktualDone','aktualBy','aktualAt','checklistUpdatedAt'
+        ];
+        let restored = false;
+
+        records = records.map(remoteRecord => {
+          const localRecord = beforeFetch.get(remoteRecord.id);
+          if (!localRecord) return remoteRecord;
+
+          const localVersion = Number(localRecord.checklistUpdatedAt) || 0;
+          const remoteVersion = Number(remoteRecord.checklistUpdatedAt) || 0;
+          if (localVersion <= remoteVersion) return remoteRecord;
+
+          const merged = Object.assign({}, remoteRecord);
+          protectedFields.forEach(field => {
+            if (Object.prototype.hasOwnProperty.call(localRecord, field)) {
+              merged[field] = localRecord[field];
+            } else {
+              delete merged[field];
+            }
+          });
+          restored = true;
+          return merged;
+        });
+
+        if (restored && typeof render === 'function') render();
+      }
+      return result;
+    });
+  };
+})();
+</script>
+
 </body>
 </html>
