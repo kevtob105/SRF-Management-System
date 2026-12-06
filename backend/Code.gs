@@ -356,6 +356,43 @@ function recordOwners_(record) {
   return [...new Set(source.map(normalizeUsername_).filter(Boolean))];
 }
 
+
+function serverDateJakarta_() {
+  return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+}
+
+function enforceChecklistAudit_(item, oldRecord, session) {
+  const prior = oldRecord || {};
+  ['estimasi','aktual'].forEach(function(stage) {
+    const doneKey = stage + 'Done';
+    const byKey = stage + 'By';
+    const atKey = stage + 'At';
+    const beforeDone = !!prior[doneKey];
+    const afterDone = !!item[doneKey];
+
+    if (!afterDone) {
+      delete item[byKey];
+      delete item[atKey];
+      return;
+    }
+
+    // Only the authenticated server session can author a new checklist event.
+    // Existing audit attribution is preserved when the checkbox state is unchanged.
+    if (!oldRecord || beforeDone !== afterDone) {
+      item[byKey] = session.username;
+      item[atKey] = serverDateJakarta_();
+    } else {
+      if (prior[byKey]) item[byKey] = prior[byKey];
+      else delete item[byKey];
+      if (prior[atKey]) item[atKey] = prior[atKey];
+      else delete item[atKey];
+    }
+  });
+
+  // Prevent a client from backdating or impersonating checklist changes.
+  item.checklistUpdatedAt = Date.now();
+}
+
 function assertCanWriteRecord_(session, oldRecord, newRecord) {
   if (isAdmin_(session)) return;
 
@@ -510,7 +547,17 @@ function doPost(e) {
           const id = String(item.id).trim();
           if (seenIds[id]) throw authError_('BAD_REQUEST', 'ID kartu duplikat dalam satu permintaan: ' + id);
           seenIds[id] = true;
-          assertCanWriteRecord_(session, index.recordById[id] || null, item);
+          const oldRecord = index.recordById[id] || null;
+          assertCanWriteRecord_(session, oldRecord, item);
+
+          // Reporter identity is taken from the authenticated server session.
+          // Admin may intentionally assign or merge records across reporters.
+          if (!isAdmin_(session)) {
+            item.reporters = [session.username];
+            item.reporter = session.username;
+          }
+
+          enforceChecklistAudit_(item, oldRecord, session);
         });
 
         const newRows = [];
