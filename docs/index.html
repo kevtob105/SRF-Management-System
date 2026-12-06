@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SRF Management Workspace v1.26</title>
+<title>SRF Management Workspace v1.27</title>
 <style>
 :root{--ink:#152638;--muted:#6d7d8e;--line:#dce5eb;--bg:#f3f7f9;--panel:#fff;--navy:#142f45;--teal:#0d8b83;--teal2:#e8f6f4;--warn:#a35b14;--shadow:0 12px 30px rgba(23,48,67,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
@@ -489,7 +489,7 @@ body.auth-locked > main {
         <div class="auth-field">
           <label for="authPinInput">PIN Akses</label>
           <div class="auth-pin-wrap">
-            <input id="authPinInput" type="password" inputmode="numeric" maxlength="12" placeholder="••••" required />
+            <input id="authPinInput" type="password" inputmode="text" maxlength="32" placeholder="••••" required />
             <button type="button" class="auth-toggle-pin" id="authTogglePinBtn">Lihat</button>
           </div>
         </div>
@@ -505,12 +505,16 @@ body.auth-locked > main {
     <p id="customPinDesc">Atur PIN baru (4–12 karakter/angka) untuk akun Anda.</p>
     <form id="customPinForm" autocomplete="off">
       <div class="auth-field">
+        <label for="currentPinInput" id="currentPinLabel">PIN Saat Ini</label>
+        <input id="currentPinInput" type="password" maxlength="32" placeholder="Masukkan PIN saat ini" />
+      </div>
+      <div class="auth-field">
         <label for="newPinInput">PIN Baru</label>
-        <input id="newPinInput" type="password" maxlength="12" placeholder="Minimal 4 karakter" required />
+        <input id="newPinInput" type="password" maxlength="32" placeholder="Minimal 6 karakter" required />
       </div>
       <div class="auth-field">
         <label for="confirmPinInput">Konfirmasi PIN Baru</label>
-        <input id="confirmPinInput" type="password" maxlength="12" placeholder="Ulangi PIN baru" required />
+        <input id="confirmPinInput" type="password" maxlength="32" placeholder="Ulangi PIN baru" required />
       </div>
       <div class="auth-error" id="customPinError" hidden></div>
       <div class="pin-modal-actions">
@@ -659,7 +663,7 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.26 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+    <div class="footer">SRF Management Workspace · Versi 1.27 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -720,7 +724,8 @@ function recordsWithSrfKey(key) {
 function hasVerifiedWorkspaceSession() {
   try {
     const user = String(sessionStorage.getItem('srf_verified_operator_v1') || '').trim().toUpperCase();
-    return ['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN', 'DAVID', 'ALDI', 'AFIF', 'ALFIN', 'MAZLAN', 'STEVEN'].includes(user);
+    const token = String(sessionStorage.getItem('srf_server_session_token_v1') || '').trim();
+    return !!token && ['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN', 'DAVID', 'ALDI', 'AFIF', 'ALFIN', 'MAZLAN', 'STEVEN'].includes(user);
   } catch (e) {
     return false;
   }
@@ -740,6 +745,19 @@ function render() {
 }
 
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzlzXmuL8zrx3II6jPKDgGbj9gV7rpC6KTBktMl5Ni2iiAlr0nNQ57dX7ah6itCLnnN/exec';
+let srfServerToken = '';
+const SRF_SERVER_TOKEN_KEY = 'srf_server_session_token_v1';
+function getSrfServerToken(){if(srfServerToken)return srfServerToken;try{return sessionStorage.getItem(SRF_SERVER_TOKEN_KEY)||'';}catch(e){return '';}}
+async function srfApiCall(payload,signal){
+ const body=Object.assign({},payload||{});
+ if(body.action!=='login'&&!body.token)body.token=getSrfServerToken();
+ if(body.action!=='login'&&!body.token){const e=new Error('Sesi server belum tersedia. Silakan login kembali.');e.code='AUTH_REQUIRED';throw e;}
+ const response=await fetch(SCRIPT_URL,{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal});
+ const responseText=await response.text();let data;
+ try{data=JSON.parse(responseText);}catch(e){throw new Error('Respons server bukan JSON. Periksa deployment Google Apps Script.');}
+ if(!response.ok||!data||data.status!=='ok'){const failure=new Error(data?.message||('HTTP '+response.status));failure.code=data?.code||'SERVER_ERROR';if(failure.code==='AUTH_REQUIRED'||failure.code==='PIN_CHANGE_REQUIRED'){srfServerToken='';try{sessionStorage.removeItem(SRF_SERVER_TOKEN_KEY);}catch(e){}document.dispatchEvent(new CustomEvent('srf-server-auth-required',{detail:{message:failure.message,code:failure.code}}));}throw failure;}
+ return data;
+}
 const REPORTER_KEY = 'srf-paste-spreadsheet-reporter-v1';
 const REPORT_DATE_KEY = 'srf-paste-spreadsheet-report-date-v1';
 const exampleText = `1. Requestor : Mansyur
@@ -896,15 +914,8 @@ async function fetchFromCloud(silent = false) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(SCRIPT_URL + '?t=' + Date.now(), {
-        method: 'GET',
-        redirect: 'follow',
-        credentials: 'omit',
-        signal: controller.signal
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-
-      const text = await res.text();
+      const data = await srfApiCall({ action: 'get' }, controller.signal);
+      const text = JSON.stringify(data);
       clearTimeout(timer);
       if (text === lastCloudRaw && records.length) {
         // Data di server sama dengan yang sudah tampil: tidak perlu parse/render ulang
@@ -913,13 +924,6 @@ async function fetchFromCloud(silent = false) {
         if (refreshBtn) refreshBtn.disabled = false;
         return true;
       }
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (parseErr) {
-        throw new Error('Respons server bukan JSON (cek deployment Code.gs)');
-      }
-
       if (data && data.status === 'ok' && Array.isArray(data.records)) {
         records = data.records.map(normalizeCloudRecord);
         lastCloudRaw = text;
@@ -981,20 +985,7 @@ async function syncUpsertCloud(itemsToSave) {
 
   for (let attempt = 0; attempt <= 2; attempt++) {
     try {
-      const res = await fetch(SCRIPT_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        credentials: 'omit',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: payloadBody
-      });
-      const text = await res.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (e) {
-        throw new Error('Respons server bukan JSON (cek deployment Code.gs)');
-      }
+      const data = await srfApiCall({ action: 'upsert', records: slimItems });
       if (data && data.status === 'ok') {
         setSyncStatus('ok', '✓ Tersimpan ke cloud (' + records.length + ' SRF)');
         return true;
@@ -1017,14 +1008,7 @@ async function syncUpsertCloud(itemsToSave) {
 async function syncDeleteCloud(idsToDelete) {
   setSyncStatus('loading', '⏳ Menghapus dari Google Sheets...');
   try {
-    const res = await fetch(SCRIPT_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      credentials: 'omit',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'delete', ids: idsToDelete })
-    });
-    const data = await res.json();
+    const data = await srfApiCall({ action: 'delete', ids: idsToDelete });
     if (data.status === 'ok') {
       setSyncStatus('ok', '✓ Tersinkronisasi (' + records.length + ' SRF)');
       return true;
@@ -1041,14 +1025,7 @@ async function syncDeleteCloud(idsToDelete) {
 async function syncClearAllCloud() {
   setSyncStatus('loading', '⏳ Mengosongkan database...');
   try {
-    const res = await fetch(SCRIPT_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      credentials: 'omit',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'clear' })
-    });
-    const data = await res.json();
+    const data = await srfApiCall({ action: 'clear' });
     if (data.status === 'ok') {
       setSyncStatus('ok', '✓ Database kosong');
       return true;
@@ -3038,53 +3015,7 @@ render();
   enhancePersonCopyButtons();
 })();
 </script>
-<script>
-(function() {
-  const deleteAllBtn = document.getElementById('deleteAllButton');
-  if (!deleteAllBtn) return;
 
-  // Ubah ikon/teks tombol agar tim tahu tombol ini terkunci password
-  deleteAllBtn.innerHTML = '🔒 Hapus semua data';
-
-  // Hash SHA-256 untuk password default: "ADMIN2026"
-  // Ganti string di bawah ini dengan hasil hash password pilihan Anda sendiri
-  const ADMIN_PASSWORD_HASH = '1995620a6955a858380421c15447608f06614661630c574919e1036677944012';
-
-  async function sha256Hex(text) {
-    const data = new TextEncoder().encode(text);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-
-  // Tangkap klik tombol pada fase capture (sebelum listener lama berjalan)
-  deleteAllBtn.addEventListener('click', async function(e) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    const input = prompt('🔒 AKSES TERKUNCI\n\nMasukkan password admin untuk menghapus SELURUH data di Google Sheets:');
-    if (input === null) return; // Pengguna menekan Batal
-
-    const inputHash = await sha256Hex(input.trim());
-    if (inputHash !== ADMIN_PASSWORD_HASH) {
-      alert('❌ Password salah! Penghapusan dibatalkan.');
-      return;
-    }
-
-    if (!confirm('⚠️ KONFIRMASI AKHIR\n\nPassword benar. Tindakan ini akan menghapus SELURUH laporan SRF di Google Sheets untuk semua anggota tim secara permanen.\n\nLanjutkan?')) {
-      return;
-    }
-
-    const ok = await syncClearAllCloud();
-    if (ok) {
-      records = [];
-      render();
-      alert('✓ Seluruh data di Google Sheets berhasil dikosongkan.');
-    }
-  }, true);
-})();
-</script>
 <script>
 (function() {
   let lastCloudSignature = '';
@@ -3556,552 +3487,8 @@ render();
   renderReporterDropdownOptions();
 })();
 </script>
-<script>
-(function() {
-  const OPERATOR_KEY = 'srf_active_operator_v1';
-  const PERMISSION_KEY = 'srf_cross_reporter_requests_v1';
-  const REPORTER_LIST = ['KEVIN', 'DAVID', 'ALDI', 'AFIF', 'ALFIN', 'MAZLAN', 'STEVEN'];
 
-  function normName(v) {
-    return String(v || '').trim().toUpperCase();
-  }
 
-  function getActiveOperator() {
-    try {
-      const saved = normName(localStorage.getItem(OPERATOR_KEY));
-      if (saved) return saved;
-      const inp = normName(document.getElementById('reporterInput')?.value);
-      return inp || 'KEVIN';
-    } catch (e) {
-      return 'KEVIN';
-    }
-  }
-
-  function setActiveOperator(name) {
-    const clean = normName(name);
-    if (!clean) return;
-    try { localStorage.setItem(OPERATOR_KEY, clean); } catch (e) {}
-    const repInput = document.getElementById('reporterInput');
-    if (repInput && !repInput.value.trim()) repInput.value = clean;
-    const sel = document.getElementById('activeOperatorSelect');
-    if (sel) sel.value = clean;
-  }
-
-  function loadRequests() {
-    try {
-      return JSON.parse(localStorage.getItem(PERMISSION_KEY) || '[]');
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveRequests(list) {
-    try { localStorage.setItem(PERMISSION_KEY, JSON.stringify(list)); } catch (e) {}
-  }
-
-  // Pasang selector "Masuk sebagai" di navigation bar
-  const nav = document.querySelector('header .app-nav');
-  if (nav && !document.getElementById('activeOperatorSelect')) {
-    const wrap = document.createElement('label');
-    wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#ffffff1a;border:1px solid #ffffff35;color:#fff;font-size:11px;font-weight:700;';
-    wrap.innerHTML = '<span>Masuk sebagai:</span><select id="activeOperatorSelect" style="border:0;background:#fff;color:#142f45;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:800;cursor:pointer;"></select>';
-    const syncBadge = document.getElementById('syncBadge');
-    nav.insertBefore(wrap, syncBadge || null);
-
-    const sel = document.getElementById('activeOperatorSelect');
-    sel.innerHTML = REPORTER_LIST.map(r => `<option value="${r}">${r}</option>`).join('');
-    sel.value = getActiveOperator();
-    sel.addEventListener('change', () => setActiveOperator(sel.value));
-  }
-
-  function recordReportersUpper(rec) {
-    return (typeof reporterNames === 'function' ? reporterNames(rec) : [rec?.reporter])
-      .map(normName)
-      .filter(Boolean);
-  }
-
-  // Cek apakah operator aktif memiliki izin untuk berinteraksi dengan record target
-  function ensureCrossReporterPermission(actionType, sourceRec, targetRec) {
-    const me = getActiveOperator();
-    if (['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN'].includes(me)) {
-      return true;
-    }
-    const targetReps = recordReportersUpper(targetRec);
-    const sourceReps = recordReportersUpper(sourceRec);
-
-    // Jika target tidak punya reporter atau seluruh reporter target adalah operator aktif, langsung diizinkan
-    if (!targetReps.length || (targetReps.length === 1 && targetReps[0] === me && (!sourceReps.length || sourceReps.every(x => x === me)))) {
-      return true;
-    }
-
-    const reqs = loadRequests();
-    const pairKey = `${actionType}:${sourceRec.id}->${targetRec.id}:${me}`;
-    const existingReq = reqs.find(x => x.pairKey === pairKey);
-
-    if (existingReq && existingReq.status === 'approved') {
-      return true;
-    }
-
-    const ownerText = targetReps.join(', ');
-    if (existingReq && existingReq.status === 'pending') {
-      const approveNow = confirm(
-        `PERMINTAAN IZIN MASIH MENUNGGU PERSETUJUAN\n\n` +
-        `Aksi: ${actionType.toUpperCase()} SRF ${targetRec.srf || sourceRec.srf}\n` +
-        `Pemohon: ${me} -> Reporter tujuan: ${ownerText}\n` +
-        `Alasan: ${existingReq.reason || '-'}\n\n` +
-        `Apakah persetujuan dari ${ownerText} sudah diterima dan ingin disetujui sekarang?`
-      );
-      if (approveNow) {
-        existingReq.status = 'approved';
-        existingReq.approvedAt = new Date().toISOString();
-        saveRequests(reqs);
-        return true;
-      }
-      return false;
-    }
-
-    const reason = prompt(
-      `AKSES TERBATAS — BUTUH IZIN REPORTER (${ownerText})\n\n` +
-      `Anda masuk sebagai "${me}", sedangkan kartu tujuan milik "${ownerText}".\n` +
-      `Untuk melakukan ${actionType.toUpperCase()} pada SRF ${targetRec.srf || sourceRec.srf}, ajukan izin terlebih dahulu.\n\n` +
-      `Masukkan catatan/alasan permintaan izin ke ${ownerText}:`,
-      `Lanjutan/gabung SRF ${targetRec.srf || ''} oleh ${me}`
-    );
-
-    if (reason === null) return false;
-
-    reqs.push({
-      id: 'req-' + Date.now().toString(36),
-      pairKey,
-      action: actionType,
-      requester: me,
-      targetReporters: targetReps,
-      sourceId: sourceRec.id,
-      targetId: targetRec.id,
-      srf: targetRec.srf || sourceRec.srf || '',
-      reason: reason.trim(),
-      status: 'pending',
-      createdAt: new Date().toISOString()
-    });
-    saveRequests(reqs);
-
-    alert(
-      `Permintaan izin ke "${ownerText}" telah dicatat (status: Menunggu).\n` +
-      `Aksi ${actionType.toUpperCase()} akan aktif setelah mendapat persetujuan dari ${ownerText}.`
-    );
-    return false;
-  }
-
-  // Guard pada aksi Lanjutan
-  if (typeof window.markAsCumulativeContinuation === 'function') {
-    const origContinue = window.markAsCumulativeContinuation;
-    window.markAsCumulativeContinuation = async function(sourceId) {
-      const srcIdx = records.findIndex(r => r.id === sourceId);
-      if (srcIdx < 0) return;
-      const source = records[srcIdx];
-      const key = srfKey(source.srf);
-      const candidates = records.filter(r => r.id !== source.id && srfKey(r.srf) === key);
-      if (!candidates.length) return origContinue.apply(this, arguments);
-
-      // Jika kandidat utama milik reporter lain, cek izin terlebih dahulu
-      const firstCandidate = candidates[0];
-      if (!ensureCrossReporterPermission('lanjutan', source, firstCandidate)) {
-        return;
-      }
-      return origContinue.apply(this, arguments);
-    };
-  }
-})();
-</script>
-<script>
-(function() {
-  const OPERATOR_KEY = 'srf_active_operator_v1';
-  const VERIFIED_SESSION_KEY = 'srf_verified_operator_v1';
-  const PERMISSION_KEY = 'srf_cross_reporter_requests_v1';
-
-  // Konfigurasi akun & PIN masing-masing (silakan sesuaikan PIN)
-  const REPORTER_PINS = {
-    'TIM INPUT - ISAN': '9901',
-    'TIM INPUT - RONALDO': '9902',
-    'TIM INPUT - RAHMA': '9903',
-    'KEVIN': '1001',
-    'DAVID': '1002',
-    'ALDI': '1003',
-    'AFIF': '1004',
-    'ALFIN': '1005',
-    'MAZLAN': '1006',
-    'STEVEN': '1007'
-  };
-
-  const PRIVILEGED_OPERATORS = new Set(['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN']);
-  const ACCOUNT_LIST = Object.keys(REPORTER_PINS);
-
-  function normName(v) {
-    return String(v || '').trim().toUpperCase();
-  }
-
-  function getVerifiedOperator() {
-    try {
-      const v = normName(sessionStorage.getItem(VERIFIED_SESSION_KEY));
-      return REPORTER_PINS[v] ? v : '';
-    } catch (e) {
-      return '';
-    }
-  }
-
-  function getLastSelectedOperator() {
-    try {
-      const saved = normName(localStorage.getItem(OPERATOR_KEY));
-      return REPORTER_PINS[saved] ? saved : 'KEVIN';
-    } catch (e) {
-      return 'KEVIN';
-    }
-  }
-
-  function syncReporterInputLock(cleanOperator) {
-    const repInput = document.getElementById('reporterInput');
-    if (!repInput) return;
-
-    if (PRIVILEGED_OPERATORS.has(cleanOperator)) {
-      repInput.readOnly = false;
-      repInput.style.backgroundColor = '';
-      repInput.style.color = '';
-      repInput.style.cursor = '';
-      repInput.title = 'TIM INPUT dapat mengisi nama reporter siapa saja';
-      return;
-    }
-
-    repInput.value = cleanOperator;
-    repInput.readOnly = true;
-    repInput.style.backgroundColor = '#f1f5f8';
-    repInput.style.color = '#426072';
-    repInput.style.cursor = 'not-allowed';
-    repInput.title = 'Terkunci otomatis sesuai akun login: ' + cleanOperator;
-
-    try {
-      localStorage.setItem('srf-paste-spreadsheet-reporter-v1', cleanOperator);
-    } catch (e) {}
-  }
-
-  function updateHeaderBadge(activeUser) {
-    const nav = document.querySelector('header .app-nav');
-    if (!nav) return;
-
-    // Bersihkan elemen "Masuk sebagai:" lama agar tidak pernah ganda
-    nav.querySelectorAll('label, div').forEach(el => {
-      if (el.id !== 'activeUserBadge' && /Masuk sebagai:/i.test(el.textContent || '')) {
-        el.remove();
-      }
-    });
-
-    let badge = document.getElementById('activeUserBadge');
-    if (!badge) {
-      badge = document.createElement('div');
-      badge.id = 'activeUserBadge';
-      badge.style.cssText = 'display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#ffffff1f;border:1px solid #ffffff3d;color:#fff;font-size:11px;font-weight:700;';
-      const syncBadge = document.getElementById('syncBadge');
-      if (syncBadge && syncBadge.parentNode === nav) {
-        nav.insertBefore(badge, syncBadge);
-      } else {
-        nav.appendChild(badge);
-      }
-    }
-
-    badge.innerHTML =
-      '<span>Masuk sebagai: <strong style="color:#a8f0e8;">' + esc(activeUser) + '</strong></span>' +
-      '<button type="button" id="logoutSwitchBtn" style="border:0;background:#0d8b83;color:#fff;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;">Ganti Akun / Kunci</button>';
-
-    document.getElementById('logoutSwitchBtn')?.addEventListener('click', () => {
-      try { sessionStorage.removeItem(VERIFIED_SESSION_KEY); } catch (e) {}
-      openLoginGate(activeUser);
-    });
-  }
-
-  function openLoginGate(prefillUser) {
-    const gate = document.getElementById('authGate');
-    const sel = document.getElementById('authUserSelect');
-    const pinInput = document.getElementById('authPinInput');
-    const errBox = document.getElementById('authErrorBox');
-    if (!gate || !sel || !pinInput) return;
-
-    sel.innerHTML = ACCOUNT_LIST.map(name => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join('');
-    sel.value = REPORTER_PINS[normName(prefillUser)] ? normName(prefillUser) : getLastSelectedOperator();
-    pinInput.value = '';
-    pinInput.type = 'password';
-    const toggleBtn = document.getElementById('authTogglePinBtn');
-    if (toggleBtn) toggleBtn.textContent = 'Lihat';
-    if (errBox) errBox.hidden = true;
-
-    document.body.classList.add('auth-locked');
-    gate.hidden = false;
-    setTimeout(() => pinInput.focus(), 50);
-  }
-
-  function unlockWorkspace(user) {
-    const clean = normName(user);
-    try {
-      localStorage.setItem(OPERATOR_KEY, clean);
-      sessionStorage.setItem(VERIFIED_SESSION_KEY, clean);
-    } catch (e) {}
-
-    const gate = document.getElementById('authGate');
-    if (gate) gate.hidden = true;
-    document.body.classList.remove('auth-locked');
-
-    updateHeaderBadge(clean);
-    syncReporterInputLock(clean);
-  }
-
-  // Event Form Login
-  document.getElementById('authTogglePinBtn')?.addEventListener('click', () => {
-    const pinInput = document.getElementById('authPinInput');
-    const toggleBtn = document.getElementById('authTogglePinBtn');
-    if (!pinInput || !toggleBtn) return;
-    const isHidden = pinInput.type === 'password';
-    pinInput.type = isHidden ? 'text' : 'password';
-    toggleBtn.textContent = isHidden ? 'Sembunyi' : 'Lihat';
-    pinInput.focus();
-  });
-
-  document.getElementById('authLoginForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const sel = document.getElementById('authUserSelect');
-    const pinInput = document.getElementById('authPinInput');
-    const errBox = document.getElementById('authErrorBox');
-
-    const chosen = normName(sel?.value);
-    const enteredPin = String(pinInput?.value || '').trim();
-    const expectedPin = REPORTER_PINS[chosen];
-
-    if (!expectedPin || enteredPin !== String(expectedPin)) {
-      if (errBox) {
-        errBox.textContent = 'PIN salah untuk akun ' + chosen + '. Silakan coba lagi.';
-        errBox.hidden = false;
-      }
-      if (pinInput) {
-        pinInput.value = '';
-        pinInput.focus();
-      }
-      return;
-    }
-
-    if (errBox) errBox.hidden = true;
-    unlockWorkspace(chosen);
-  });
-
-  // --- Guard Hak Akses Merge & Lanjutan Lintas Reporter ---
-  function loadRequests() {
-    try {
-      return JSON.parse(localStorage.getItem(PERMISSION_KEY) || '[]');
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveRequests(list) {
-    try { localStorage.setItem(PERMISSION_KEY, JSON.stringify(list)); } catch (e) {}
-  }
-
-  function recordReportersUpper(rec) {
-    return (typeof reporterNames === 'function' ? reporterNames(rec) : [rec && rec.reporter])
-      .map(normName)
-      .filter(Boolean);
-  }
-
-  function ensureCrossReporterPermission(actionType, sourceRec, targetRec) {
-    const me = getVerifiedOperator();
-    if (!me) {
-      openLoginGate();
-      return false;
-    }
-
-    // TIM INPUT bebas melakukan Merge dan Lanjutan lintas reporter
-    if (PRIVILEGED_OPERATORS.has(me)) return true;
-
-    const targetReps = recordReportersUpper(targetRec);
-    const sourceReps = recordReportersUpper(sourceRec);
-    const onlyMeOnTarget = targetReps.length > 0 && targetReps.every(x => x === me);
-    const onlyMeOnSource = sourceReps.length === 0 || sourceReps.every(x => x === me);
-    if (!targetReps.length || (onlyMeOnTarget && onlyMeOnSource)) return true;
-
-    const reqs = loadRequests();
-    const pairKey = actionType + ':' + sourceRec.id + '->' + targetRec.id + ':' + me;
-    const existingReq = reqs.find(x => x.pairKey === pairKey);
-
-    if (existingReq && existingReq.status === 'approved') return true;
-
-    const ownerText = targetReps.join(', ');
-    if (existingReq && existingReq.status === 'pending') {
-      const approveNow = confirm(
-        'PERMINTAAN IZIN MASIH MENUNGGU PERSETUJUAN\n\n' +
-        'Aksi: ' + actionType.toUpperCase() + ' SRF ' + (targetRec.srf || sourceRec.srf) + '\n' +
-        'Pemohon: ' + me + ' -> Reporter tujuan: ' + ownerText + '\n' +
-        'Alasan: ' + (existingReq.reason || '-') + '\n\n' +
-        'Apakah persetujuan dari ' + ownerText + ' sudah diterima dan ingin disetujui sekarang?'
-      );
-      if (approveNow) {
-        existingReq.status = 'approved';
-        existingReq.approvedAt = new Date().toISOString();
-        saveRequests(reqs);
-        return true;
-      }
-      return false;
-    }
-
-    const reason = prompt(
-      'AKSES TERBATAS — BUTUH IZIN REPORTER (' + ownerText + ')\n\n' +
-      'Anda masuk sebagai "' + me + '", sedangkan kartu tujuan milik "' + ownerText + '".\n' +
-      'Masukkan catatan/alasan permintaan izin ke ' + ownerText + ':',
-      'Lanjutan/gabung SRF ' + (targetRec.srf || '') + ' oleh ' + me
-    );
-    if (reason === null) return false;
-
-    reqs.push({
-      id: 'req-' + Date.now().toString(36),
-      pairKey: pairKey,
-      action: actionType,
-      requester: me,
-      targetReporters: targetReps,
-      sourceId: sourceRec.id,
-      targetId: targetRec.id,
-      srf: targetRec.srf || sourceRec.srf || '',
-      reason: reason.trim(),
-      status: 'pending',
-      createdAt: new Date().toISOString()
-    });
-    saveRequests(reqs);
-
-    alert(
-      'Permintaan izin ke "' + ownerText + '" telah dicatat (status: Menunggu).\n' +
-      'Aksi ' + actionType.toUpperCase() + ' akan aktif setelah mendapat persetujuan dari ' + ownerText + ' atau diproses oleh TIM INPUT.'
-    );
-    return false;
-  }
-
-  if (typeof mergeDuplicateRecords === 'function') {
-    const origMergeFn = mergeDuplicateRecords;
-    const wrappedMerge = async function(sourceId) {
-      const sourceIndex = records.findIndex(r => r.id === sourceId);
-      if (sourceIndex < 0) return origMergeFn.apply(this, arguments);
-      const source = records[sourceIndex];
-      const key = srfKey(source.srf);
-      const candidates = records
-        .map((record, index) => ({ record, index }))
-        .filter(x => x.index !== sourceIndex && srfKey(x.record.srf) === key);
-
-      if (!candidates.length) return origMergeFn.apply(this, arguments);
-
-      const me = getVerifiedOperator();
-      if (!me) { openLoginGate(); return; }
-
-      if (!PRIVILEGED_OPERATORS.has(me)) {
-        const allOtherOwner = candidates.every(c => {
-          const reps = recordReportersUpper(c.record);
-          return reps.length > 0 && !reps.includes(me);
-        });
-        if (allOtherOwner && !ensureCrossReporterPermission('merge', source, candidates[0].record)) {
-          return;
-        }
-      }
-
-      const origPrompt = window.prompt;
-      let chosenTarget = null;
-      window.prompt = function(msg, defVal) {
-        const ans = origPrompt.call(window, msg, defVal);
-        if (ans !== null && String(msg || '').includes('PILIH KARTU TUJUAN MERGE')) {
-          const idx = Number.parseInt(String(ans).trim(), 10) - 1;
-          if (idx >= 0 && idx < candidates.length) {
-            chosenTarget = candidates[idx].record;
-          }
-        }
-        return ans;
-      };
-
-      try {
-        if (candidates.length === 1 && !ensureCrossReporterPermission('merge', source, candidates[0].record)) {
-          return;
-        }
-        const res = await origMergeFn.apply(this, arguments);
-        if (chosenTarget && !ensureCrossReporterPermission('merge', source, chosenTarget)) {
-          return;
-        }
-        return res;
-      } finally {
-        window.prompt = origPrompt;
-      }
-    };
-    mergeDuplicateRecords = wrappedMerge;
-    window.mergeDuplicateRecords = wrappedMerge;
-  }
-
-  if (typeof window.markAsCumulativeContinuation === 'function') {
-    const wrappedContinue = async function(sourceId) {
-      const srcIdx = records.findIndex(r => r.id === sourceId);
-      if (srcIdx < 0) return;
-      const source = records[srcIdx];
-      const key = srfKey(source.srf);
-      const candidates = records
-        .map((rec, idx) => ({ rec, idx }))
-        .filter(x => x.idx !== srcIdx && srfKey(x.rec.srf) === key);
-
-      if (!candidates.length) {
-        alert('Tidak ada kartu lain dengan nomor SRF yang sama.');
-        return;
-      }
-
-      const listText = candidates.map((c, n) =>
-        (n + 1) + '. Kartu #' + (c.idx + 1) + ' | Reporter: ' + reporterLabel(c.rec) + ' | Requestor: ' + (c.rec.requestor || '—') + ' | Lokasi: ' + (c.rec.location || '—')
-      ).join('\n');
-
-      const pick = prompt(
-        'TANDAI SEBAGAI LANJUTAN KUMULATIF\n\n' +
-        'Kartu aktif: #' + (srcIdx + 1) + ' (SRF ' + source.srf + ')\n' +
-        'Lokasi saat ini: ' + (source.location || '—') + '\n\n' +
-        'Pilih nomor kartu pasangan yang merupakan lanjutan pekerjaan yang sama:\n\n' + listText,
-        '1'
-      );
-      if (pick === null) return;
-
-      const numPick = Number.parseInt(pick.trim(), 10);
-      if (!Number.isInteger(numPick) || numPick < 1 || numPick > candidates.length) {
-        alert('Pilihan tidak valid.');
-        return;
-      }
-
-      const target = candidates[numPick - 1].rec;
-      if (!ensureCrossReporterPermission('lanjutan', source, target)) return;
-
-      source.linkedContinuationIds = [...new Set([...(source.linkedContinuationIds || []), target.id])];
-      target.linkedContinuationIds = [...new Set([...(target.linkedContinuationIds || []), source.id])];
-
-      if (source.estimasiDone && !target.estimasiDone) {
-        target.estimasiDone = true;
-        target.estimasiInherited = true;
-      } else if (target.estimasiDone && !source.estimasiDone) {
-        source.estimasiDone = true;
-        source.estimasiInherited = true;
-      }
-
-      if (typeof syncUpsertCloud === 'function') {
-        const saved = await syncUpsertCloud([source, target]);
-        if (saved && typeof render === 'function') {
-          render();
-          alert('Kartu #' + (srcIdx + 1) + ' dan #' + (candidates[numPick - 1].idx + 1) + ' kini ditandai sebagai lanjutan kumulatif.');
-        }
-      }
-    };
-    window.markAsCumulativeContinuation = wrappedContinue;
-  }
-
-  // Cek status sesi saat halaman pertama kali dibuka
-  const verifiedNow = getVerifiedOperator();
-  if (verifiedNow) {
-    unlockWorkspace(verifiedNow);
-  } else {
-    openLoginGate(getLastSelectedOperator());
-  }
-})();
-</script>
 <script>
 (function() {
   const POWERAPPS_TEMPLATE =
@@ -4988,319 +4375,127 @@ render();
 })();
 </script>
 <script>
-(function() {
-  const OPERATOR_KEY = 'srf_active_operator_v1';
-  const VERIFIED_SESSION_KEY = 'srf_verified_operator_v1';
-  const CUSTOM_PINS_KEY = 'srf_custom_pins_v1';
-  const PROMPTED_ACCOUNTS_KEY = 'srf_pin_prompted_v1';
 
-  const DEFAULT_PINS = {
-    'TIM INPUT - ISAN': '9901',
-    'TIM INPUT - RONALDO': '9902',
-    'TIM INPUT - RAHMA': '9903',
-    'KEVIN': '1001',
-    'DAVID': '1002',
-    'ALDI': '1003',
-    'AFIF': '1004',
-    'ALFIN': '1005',
-    'MAZLAN': '1006',
-    'STEVEN': '1007'
-  };
-
-  const PRIVILEGED_SET = new Set(['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN']);
-  const ACCOUNTS = Object.keys(DEFAULT_PINS);
-
-  function normAcct(v) {
-    return String(v || '').trim().toUpperCase();
-  }
-
-  function loadCustomPins() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(CUSTOM_PINS_KEY) || '{}');
-      return raw && typeof raw === 'object' ? raw : {};
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function saveCustomPin(acct, newPin) {
-    const clean = normAcct(acct);
-    const map = loadCustomPins();
-    map[clean] = String(newPin);
-    try {
-      localStorage.setItem(CUSTOM_PINS_KEY, JSON.stringify(map));
-    } catch (e) {}
-  }
-
-  function hasCustomPin(acct) {
-    const clean = normAcct(acct);
-    const map = loadCustomPins();
-    return Object.prototype.hasOwnProperty.call(map, clean) && String(map[clean]).length > 0;
-  }
-
-  function getExpectedPin(acct) {
-    const clean = normAcct(acct);
-    const map = loadCustomPins();
-    if (Object.prototype.hasOwnProperty.call(map, clean) && String(map[clean]).length > 0) {
-      return String(map[clean]);
-    }
-    return String(DEFAULT_PINS[clean] || '');
-  }
-
-  function getPromptedSet() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(PROMPTED_ACCOUNTS_KEY) || '[]');
-      return new Set(Array.isArray(arr) ? arr.map(normAcct) : []);
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  function markPrompted(acct) {
-    const set = getPromptedSet();
-    set.add(normAcct(acct));
-    try {
-      localStorage.setItem(PROMPTED_ACCOUNTS_KEY, JSON.stringify([...set]));
-    } catch (e) {}
-  }
-
-  function applyInputLockForAccount(acct) {
-    const clean = normAcct(acct);
-    const repInput = document.getElementById('reporterInput');
-    if (!repInput) return;
-
-    if (PRIVILEGED_SET.has(clean)) {
-      repInput.readOnly = false;
-      repInput.style.backgroundColor = '';
-      repInput.style.color = '';
-      repInput.style.cursor = '';
-      repInput.title = 'Tim Input dapat mengisi nama reporter siapa saja';
-      return;
-    }
-
-    repInput.value = clean;
-    repInput.readOnly = true;
-    repInput.style.backgroundColor = '#f1f5f8';
-    repInput.style.color = '#426072';
-    repInput.style.cursor = 'not-allowed';
-    repInput.title = 'Terkunci otomatis sesuai akun login: ' + clean;
-    try {
-      localStorage.setItem('srf-paste-spreadsheet-reporter-v1', clean);
-    } catch (e) {}
-  }
-
-  function ensureHeaderAccountControls(activeUser) {
-    const nav = document.querySelector('header .app-nav');
-    if (!nav) return;
-
-    nav.querySelectorAll('label, div').forEach(el => {
-      if (el.id !== 'activeUserBadge' && /Masuk sebagai:/i.test(el.textContent || '')) {
-        el.remove();
-      }
-    });
-
-    let badge = document.getElementById('activeUserBadge');
-    if (!badge) {
-      badge = document.createElement('div');
-      badge.id = 'activeUserBadge';
-      badge.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#ffffff1f;border:1px solid #ffffff3d;color:#fff;font-size:11px;font-weight:700;';
-      const syncBadge = document.getElementById('syncBadge');
-      nav.insertBefore(badge, syncBadge && syncBadge.parentNode === nav ? syncBadge : null);
-    }
-
-    badge.innerHTML =
-      '<span>Akun: <strong style="color:#a8f0e8;">' + esc(activeUser) + '</strong></span>' +
-      '<button type="button" id="openSetPinBtn" style="border:1px solid #ffffff55;background:#ffffff1a;color:#fff;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer;">Atur PIN</button>' +
-      '<button type="button" id="logoutSwitchBtn" style="border:0;background:#0d8b83;color:#fff;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;">Ganti / Kunci</button>';
-
-    document.getElementById('openSetPinBtn')?.addEventListener('click', () => {
-      openCustomPinModal(activeUser, false);
-    });
-
-    document.getElementById('logoutSwitchBtn')?.addEventListener('click', () => {
-      try { sessionStorage.removeItem(VERIFIED_SESSION_KEY); } catch (e) {}
-      showGate(activeUser);
-    });
-  }
-
-  let modalTargetAccount = '';
-
-  function openCustomPinModal(acct, isFirstTimePrompt) {
-    const clean = normAcct(acct);
-    if (!DEFAULT_PINS[clean]) return;
-    modalTargetAccount = clean;
-
-    const modal = document.getElementById('customPinModal');
-    const titleEl = document.getElementById('customPinTitle');
-    const descEl = document.getElementById('customPinDesc');
-    const p1 = document.getElementById('newPinInput');
-    const p2 = document.getElementById('confirmPinInput');
-    const errEl = document.getElementById('customPinError');
-    const skipBtn = document.getElementById('skipCustomPinBtn');
-
-    if (!modal || !p1 || !p2) return;
-    if (titleEl) titleEl.textContent = isFirstTimePrompt ? 'Atur PIN Pribadi Anda' : 'Ubah PIN — ' + clean;
-    if (descEl) {
-      descEl.textContent = isFirstTimePrompt
-        ? 'Ini login pertama untuk ' + clean + '. Silakan atur PIN baru agar lebih aman (4–12 karakter).'
-        : 'Masukkan PIN baru untuk akun ' + clean + ' (4–12 karakter).';
-    }
-    if (skipBtn) skipBtn.textContent = isFirstTimePrompt ? 'Lewati dulu' : 'Batal';
-    if (errEl) errEl.hidden = true;
-    p1.value = '';
-    p2.value = '';
-    modal.hidden = false;
-    setTimeout(() => p1.focus(), 40);
-  }
-
-  function closeCustomPinModal(markAsDone) {
-    const modal = document.getElementById('customPinModal');
-    if (modal) modal.hidden = true;
-    if (markAsDone && modalTargetAccount) {
-      markPrompted(modalTargetAccount);
-    }
-    modalTargetAccount = '';
-  }
-
-  document.getElementById('skipCustomPinBtn')?.addEventListener('click', () => {
-    closeCustomPinModal(true);
+(function(){
+ document.body.classList.add('auth-locked');
+ const OPERATOR_KEY='srf_active_operator_v1';
+ const VERIFIED_SESSION_KEY='srf_verified_operator_v1';
+ const TOKEN_KEY='srf_server_session_token_v1';
+ const ACCOUNTS=['TIM INPUT - ISAN','TIM INPUT - RONALDO','TIM INPUT - RAHMA','KEVIN','DAVID','ALDI','AFIF','ALFIN','MAZLAN','STEVEN'];
+ const PRIVILEGED_SET=new Set(['TIM INPUT - ISAN','TIM INPUT - RONALDO','TIM INPUT - RAHMA','KEVIN']);
+ let activeUser='',activeRole='',mustChangePin=false,modalMandatory=false,modalTargetAccount='';
+ function normAcct(v){return String(v||'').trim().toUpperCase().replace(/\s+/g,' ');}
+ function saveServerToken(token){srfServerToken=String(token||'');try{if(srfServerToken)sessionStorage.setItem(TOKEN_KEY,srfServerToken);else sessionStorage.removeItem(TOKEN_KEY);}catch(e){}}
+ function getSavedServerToken(){try{return sessionStorage.getItem(TOKEN_KEY)||'';}catch(e){return '';}}
+ function applyInputLockForAccount(acct){
+  const clean=normAcct(acct),inp=document.getElementById('reporterInput');if(!inp)return;
+  if(PRIVILEGED_SET.has(clean)){inp.readOnly=false;inp.style.backgroundColor='';inp.style.color='';inp.style.cursor='';inp.title='TIM INPUT dan KEVIN dapat mengisi nama reporter siapa saja';return;}
+  inp.value=clean;inp.readOnly=true;inp.style.backgroundColor='#f1f5f8';inp.style.color='#426072';inp.style.cursor='not-allowed';inp.title='Terkunci otomatis sesuai akun login: '+clean;
+  try{localStorage.setItem('srf-paste-spreadsheet-reporter-v1',clean);}catch(e){}
+ }
+ function ensureHeaderAccountControls(acct,role){
+  const nav=document.querySelector('header .app-nav');if(!nav)return;
+  nav.querySelectorAll('label,div').forEach(el=>{if(el.id!=='activeUserBadge'&&/Masuk sebagai:|Akun:/i.test(el.textContent||''))el.remove();});
+  let badge=document.getElementById('activeUserBadge');
+  if(!badge){badge=document.createElement('div');badge.id='activeUserBadge';badge.style.cssText='display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#ffffff1f;border:1px solid #ffffff3d;color:#fff;font-size:11px;font-weight:700;';const sb=document.getElementById('syncBadge');nav.insertBefore(badge,sb&&sb.parentNode===nav?sb:null);}
+  badge.innerHTML='<span>Akun: <strong style="color:#a8f0e8;">'+esc(acct)+'</strong> · '+esc(role)+'</span><button type="button" id="openSetPinBtn" style="border:1px solid #ffffff55;background:#ffffff1a;color:#fff;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer;">Ubah PIN</button><button type="button" id="logoutSwitchBtn" style="border:0;background:#0d8b83;color:#fff;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;">Ganti Akun / Kunci</button>';
+  document.getElementById('openSetPinBtn')?.addEventListener('click',()=>openCustomPinModal(acct,false));
+  document.getElementById('logoutSwitchBtn')?.addEventListener('click',async()=>{try{await srfApiCall({action:'logout'});}catch(e){}clearLocalServerSession();showGate(acct);});
+ }
+ function clearLocalServerSession(){
+  saveServerToken('');activeUser='';activeRole='';mustChangePin=false;
+  try{sessionStorage.removeItem(VERIFIED_SESSION_KEY);localStorage.removeItem(OPERATOR_KEY);}catch(e){}
+ }
+ document.addEventListener('srf-server-auth-required',event=>{
+  if(document.body.classList.contains('auth-locked'))return;
+  clearLocalServerSession();
+  showGate();
+  const message=event.detail?.message;
+  if(message)alert(message+' Silakan login kembali.');
+ });
+ function applyAccountToWorkspace(acct,role){
+  activeUser=normAcct(acct);activeRole=String(role||'REPORTER').toUpperCase();
+  try{localStorage.setItem(OPERATOR_KEY,activeUser);sessionStorage.setItem(VERIFIED_SESSION_KEY,activeUser);}catch(e){}
+  ensureHeaderAccountControls(activeUser,activeRole);applyInputLockForAccount(activeUser);
+  const clearAllButton=document.getElementById('deleteAllButton');
+  if(clearAllButton)clearAllButton.hidden=activeRole!=='ADMIN';
+  if(typeof window.applyReporterDropdownFilterForAccount==='function')window.applyReporterDropdownFilterForAccount(activeUser);
+ }
+ function openCustomPinModal(acct,mandatory){
+  modalTargetAccount=normAcct(acct);modalMandatory=!!mandatory;
+  const modal=document.getElementById('customPinModal'),title=document.getElementById('customPinTitle'),desc=document.getElementById('customPinDesc');
+  const current=document.getElementById('currentPinInput'),currentLabel=document.getElementById('currentPinLabel');
+  const p1=document.getElementById('newPinInput'),p2=document.getElementById('confirmPinInput'),error=document.getElementById('customPinError'),skip=document.getElementById('skipCustomPinBtn');
+  if(!modal||!p1||!p2)return;
+  if(title)title.textContent=mandatory?'Ganti PIN Sementara':'Ubah PIN — '+modalTargetAccount;
+  if(desc)desc.textContent=mandatory?'Demi keamanan, ganti PIN sementara sebelum membuka data SRF. Gunakan 6–32 karakter.':'Masukkan PIN saat ini, lalu buat PIN baru dengan 6–32 karakter.';
+  if(current){current.hidden=!!mandatory;current.value='';}if(currentLabel)currentLabel.hidden=!!mandatory;
+  p1.value='';p2.value='';if(error)error.hidden=true;
+  if(skip){skip.hidden=!!mandatory;skip.disabled=!!mandatory;skip.textContent='Batal';}
+  modal.hidden=false;setTimeout(()=>(mandatory?p1:current).focus(),40);
+ }
+ function showGate(prefillUser){
+  const gate=document.getElementById('authGate'),sel=document.getElementById('authUserSelect'),pin=document.getElementById('authPinInput'),error=document.getElementById('authErrorBox');
+  if(!gate||!sel||!pin)return;
+  sel.innerHTML=ACCOUNTS.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  let last='KEVIN';try{const prior=normAcct(localStorage.getItem(OPERATOR_KEY));if(ACCOUNTS.includes(prior))last=prior;}catch(e){}
+  sel.value=ACCOUNTS.includes(normAcct(prefillUser))?normAcct(prefillUser):last;
+  pin.value='';pin.type='password';const toggle=document.getElementById('authTogglePinBtn');if(toggle)toggle.textContent='Lihat';if(error)error.hidden=true;
+  document.body.classList.add('auth-locked');gate.hidden=false;document.getElementById('customPinModal').hidden=true;setTimeout(()=>pin.focus(),50);
+ }
+ async function unlockWorkspace(acct,role){
+  mustChangePin=false;applyAccountToWorkspace(acct,role);
+  document.getElementById('authGate').hidden=true;document.getElementById('customPinModal').hidden=true;
+  document.body.classList.remove('auth-locked');if(typeof startSrfWorkspace==='function')startSrfWorkspace();
+ }
+ async function acceptLoginResponse(data){
+  saveServerToken(data.token);applyAccountToWorkspace(data.username,data.role);document.getElementById('authGate').hidden=true;
+  if(data.mustChangePin){mustChangePin=true;document.body.classList.add('auth-locked');openCustomPinModal(data.username,true);return;}
+  await unlockWorkspace(data.username,data.role);
+ }
+ document.getElementById('authTogglePinBtn')?.addEventListener('click',()=>{
+  const pin=document.getElementById('authPinInput'),toggle=document.getElementById('authTogglePinBtn');if(!pin||!toggle)return;
+  const show=pin.type==='password';pin.type=show?'text':'password';toggle.textContent=show?'Sembunyi':'Lihat';pin.focus();
+ });
+ const loginForm=document.getElementById('authLoginForm');
+ if(loginForm){
+  const freshForm=loginForm.cloneNode(true);loginForm.parentNode.replaceChild(freshForm,loginForm);
+  freshForm.addEventListener('click',e=>{if(e.target&&e.target.id==='authTogglePinBtn'){const pin=document.getElementById('authPinInput');if(!pin)return;const show=pin.type==='password';pin.type=show?'text':'password';e.target.textContent=show?'Sembunyi':'Lihat';pin.focus();}});
+  freshForm.addEventListener('submit',async e=>{
+   e.preventDefault();const chosen=normAcct(document.getElementById('authUserSelect')?.value),pin=String(document.getElementById('authPinInput')?.value||'');
+   const error=document.getElementById('authErrorBox'),submit=freshForm.querySelector('[type="submit"]');if(submit)submit.disabled=true;if(error){error.hidden=true;error.textContent='';}
+   try{const data=await srfApiCall({action:'login',username:chosen,pin:pin});await acceptLoginResponse(data);}
+   catch(err){if(error){error.textContent=err.message||'Login gagal. Periksa akun dan PIN.';error.hidden=false;}const inp=document.getElementById('authPinInput');if(inp){inp.value='';inp.focus();}}
+   finally{if(submit)submit.disabled=false;}
   });
-
-  document.getElementById('customPinForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const p1 = document.getElementById('newPinInput');
-    const p2 = document.getElementById('confirmPinInput');
-    const errEl = document.getElementById('customPinError');
-    const v1 = String(p1?.value || '').trim();
-    const v2 = String(p2?.value || '').trim();
-
-    if (v1.length < 4) {
-      if (errEl) { errEl.textContent = 'PIN minimal 4 karakter.'; errEl.hidden = false; }
-      p1?.focus();
-      return;
-    }
-    if (v1 !== v2) {
-      if (errEl) { errEl.textContent = 'Konfirmasi PIN tidak cocok.'; errEl.hidden = false; }
-      p2?.focus();
-      return;
-    }
-
-    saveCustomPin(modalTargetAccount, v1);
-    markPrompted(modalTargetAccount);
-    const savedAcct = modalTargetAccount;
-    closeCustomPinModal(false);
-    alert('PIN baru untuk akun ' + savedAcct + ' berhasil disimpan.');
-  });
-
-  function showGate(prefillUser) {
-    const gate = document.getElementById('authGate');
-    const sel = document.getElementById('authUserSelect');
-    const pinInput = document.getElementById('authPinInput');
-    const errBox = document.getElementById('authErrorBox');
-    if (!gate || !sel || !pinInput) return;
-
-    sel.innerHTML = ACCOUNTS.map(name => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join('');
-    let lastUser = 'KEVIN';
-    try {
-      const s = normAcct(localStorage.getItem(OPERATOR_KEY));
-      if (DEFAULT_PINS[s]) lastUser = s;
-    } catch (e) {}
-    sel.value = DEFAULT_PINS[normAcct(prefillUser)] ? normAcct(prefillUser) : lastUser;
-
-    pinInput.value = '';
-    pinInput.type = 'password';
-    const toggleBtn = document.getElementById('authTogglePinBtn');
-    if (toggleBtn) toggleBtn.textContent = 'Lihat';
-    if (errBox) errBox.hidden = true;
-
-    document.body.classList.add('auth-locked');
-    gate.hidden = false;
-    setTimeout(() => pinInput.focus(), 50);
-  }
-
-  function completeLogin(acct, checkFirstTimePin) {
-    const clean = normAcct(acct);
-    try {
-      localStorage.setItem(OPERATOR_KEY, clean);
-      sessionStorage.setItem(VERIFIED_SESSION_KEY, clean);
-    } catch (e) {}
-
-    const gate = document.getElementById('authGate');
-    if (gate) gate.hidden = true;
-    document.body.classList.remove('auth-locked');
-
-    ensureHeaderAccountControls(clean);
-    applyInputLockForAccount(clean);
-    if (typeof window.applyReporterDropdownFilterForAccount === 'function') {
-      window.applyReporterDropdownFilterForAccount(clean);
-    }
-
-    // Mulai membaca cache, merender data, dan menyinkronkan cloud setelah login.
-    if (typeof startSrfWorkspace === 'function') startSrfWorkspace();
-
-    if (checkFirstTimePin && !hasCustomPin(clean) && !getPromptedSet().has(clean)) {
-      setTimeout(() => openCustomPinModal(clean, true), 120);
-    }
-  }
-
-  // Ambil alih submit form login agar memakai PIN kustom + akun baru
-  const loginForm = document.getElementById('authLoginForm');
-  if (loginForm) {
-    const freshForm = loginForm.cloneNode(true);
-    loginForm.parentNode.replaceChild(freshForm, loginForm);
-
-    freshForm.addEventListener('click', (e) => {
-      if (e.target && e.target.id === 'authTogglePinBtn') {
-        const pinInp = document.getElementById('authPinInput');
-        const btn = e.target;
-        if (!pinInp) return;
-        const hiddenNow = pinInp.type === 'password';
-        pinInp.type = hiddenNow ? 'text' : 'password';
-        btn.textContent = hiddenNow ? 'Sembunyi' : 'Lihat';
-        pinInp.focus();
-      }
-    });
-
-    freshForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const sel = document.getElementById('authUserSelect');
-      const pinInp = document.getElementById('authPinInput');
-      const errBox = document.getElementById('authErrorBox');
-
-      const chosen = normAcct(sel?.value);
-      const entered = String(pinInp?.value || '').trim();
-      const expected = getExpectedPin(chosen);
-
-      if (!expected || entered !== expected) {
-        if (errBox) {
-          errBox.textContent = 'PIN salah untuk akun ' + chosen + '. Silakan coba lagi.';
-          errBox.hidden = false;
-        }
-        if (pinInp) {
-          pinInp.value = '';
-          pinInp.focus();
-        }
-        return;
-      }
-
-      if (errBox) errBox.hidden = true;
-      completeLogin(chosen, true);
-    });
-  }
-
-  // Inisialisasi status sesi saat halaman dimuat
-  let verifiedSession = '';
-  try {
-    const v = normAcct(sessionStorage.getItem(VERIFIED_SESSION_KEY));
-    if (DEFAULT_PINS[v]) verifiedSession = v;
-  } catch (e) {}
-
-  if (verifiedSession) {
-    completeLogin(verifiedSession, false);
-  } else {
-    showGate();
-  }
+ }
+ document.getElementById('skipCustomPinBtn')?.addEventListener('click',()=>{if(modalMandatory)return;document.getElementById('customPinModal').hidden=true;modalTargetAccount='';});
+ document.getElementById('customPinForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();const error=document.getElementById('customPinError'),current=document.getElementById('currentPinInput'),p1=document.getElementById('newPinInput'),p2=document.getElementById('confirmPinInput');
+  const newPin=String(p1?.value||''),confirmPin=String(p2?.value||''),currentPin=String(current?.value||''),submit=document.querySelector('#customPinForm [type="submit"]');
+  if(newPin.length<6||newPin.length>32){if(error){error.textContent='PIN baru harus terdiri dari 6–32 karakter.';error.hidden=false;}p1?.focus();return;}
+  if(newPin!==confirmPin){if(error){error.textContent='Konfirmasi PIN tidak cocok.';error.hidden=false;}p2?.focus();return;}
+  if(!modalMandatory&&!currentPin){if(error){error.textContent='Masukkan PIN saat ini.';error.hidden=false;}current?.focus();return;}
+  if(submit)submit.disabled=true;if(error)error.hidden=true;
+  try{
+   const data=await srfApiCall({action:'changePin',currentPin:modalMandatory?'':currentPin,newPin:newPin});
+   saveServerToken(data.token);const savedName=modalTargetAccount;modalMandatory=false;modalTargetAccount='';
+   await unlockWorkspace(data.username||savedName,data.role||activeRole);alert('PIN untuk akun '+(data.username||savedName)+' berhasil diperbarui di server.');
+  }catch(err){if(error){error.textContent=err.message||'PIN gagal diperbarui.';error.hidden=false;}}
+  finally{if(submit)submit.disabled=false;}
+ });
+ function clearLocalServerSession(){saveServerToken('');activeUser='';activeRole='';mustChangePin=false;try{sessionStorage.removeItem(VERIFIED_SESSION_KEY);localStorage.removeItem(OPERATOR_KEY);}catch(e){}}
+ async function restoreSession(){
+  const token=getSavedServerToken();if(!token){showGate();return;}saveServerToken(token);
+  try{
+   const data=await srfApiCall({action:'session'});saveServerToken(token);applyAccountToWorkspace(data.username,data.role);
+   if(data.mustChangePin){mustChangePin=true;document.getElementById('authGate').hidden=true;document.body.classList.add('auth-locked');openCustomPinModal(data.username,true);return;}
+   await unlockWorkspace(data.username,data.role);
+  }catch(err){clearLocalServerSession();showGate();}
+ }
+ restoreSession();
 })();
+
 </script>
 
 <script>
@@ -5394,6 +4589,64 @@ render();
       return result;
     });
   };
+})();
+</script>
+
+<script>
+(function() {
+  const ADMIN_USERS = new Set(['TIM INPUT - ISAN','TIM INPUT - RONALDO','TIM INPUT - RAHMA','KEVIN']);
+
+  function getVerifiedUser() {
+    try { return String(sessionStorage.getItem('srf_verified_operator_v1') || '').trim().toUpperCase(); }
+    catch (e) { return ''; }
+  }
+
+  function recordOwners(record) {
+    const values = Array.isArray(record && record.reporters) ? record.reporters : [record && record.reporter];
+    return [...new Set(values.map(x => String(x || '').trim().toUpperCase()).filter(Boolean))];
+  }
+
+  function canTouchLinkedRecords(list) {
+    const user = getVerifiedUser();
+    if (!user) {
+      alert('Sesi login server tidak tersedia. Silakan login kembali.');
+      return false;
+    }
+    if (ADMIN_USERS.has(user)) return true;
+    const blocked = (list || []).filter(record => {
+      const owners = recordOwners(record);
+      return owners.length !== 1 || owners[0] !== user;
+    });
+    if (!blocked.length) return true;
+    alert('Akses terbatas: Reporter hanya dapat menggabungkan atau menautkan SRF miliknya sendiri. Hubungi TIM INPUT atau KEVIN untuk perubahan lintas-reporter.');
+    return false;
+  }
+
+  if (typeof window.mergeDuplicateRecords === 'function') {
+    const originalMerge = window.mergeDuplicateRecords;
+    window.mergeDuplicateRecords = async function(sourceId) {
+      const source = records.find(r => r.id === sourceId);
+      if (!source) return originalMerge.apply(this, arguments);
+      const key = srfKey(source.srf);
+      const candidates = records.filter(r => r.id !== source.id && srfKey(r.srf) === key);
+      if (!candidates.length) return originalMerge.apply(this, arguments);
+      if (!canTouchLinkedRecords([source, ...candidates])) return;
+      return originalMerge.apply(this, arguments);
+    };
+  }
+
+  if (typeof window.markAsCumulativeContinuation === 'function') {
+    const originalContinue = window.markAsCumulativeContinuation;
+    window.markAsCumulativeContinuation = async function(sourceId) {
+      const source = records.find(r => r.id === sourceId);
+      if (!source) return;
+      const key = srfKey(source.srf);
+      const candidates = records.filter(r => r.id !== source.id && srfKey(r.srf) === key);
+      if (!candidates.length) return originalContinue.apply(this, arguments);
+      if (!canTouchLinkedRecords([source, ...candidates])) return;
+      return originalContinue.apply(this, arguments);
+    };
+  }
 })();
 </script>
 
