@@ -724,7 +724,8 @@ function recordsWithSrfKey(key) {
 function hasVerifiedWorkspaceSession() {
   try {
     const user = String(sessionStorage.getItem('srf_verified_operator_v1') || '').trim().toUpperCase();
-    return ['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN', 'DAVID', 'ALDI', 'AFIF', 'ALFIN', 'MAZLAN', 'STEVEN'].includes(user);
+    const token = String(sessionStorage.getItem('srf_server_session_token_v1') || '').trim();
+    return !!token && ['TIM INPUT - ISAN', 'TIM INPUT - RONALDO', 'TIM INPUT - RAHMA', 'KEVIN', 'DAVID', 'ALDI', 'AFIF', 'ALFIN', 'MAZLAN', 'STEVEN'].includes(user);
   } catch (e) {
     return false;
   }
@@ -4422,6 +4423,7 @@ render();
 <script>
 
 (function(){
+ document.body.classList.add('auth-locked');
  const OPERATOR_KEY='srf_active_operator_v1';
  const VERIFIED_SESSION_KEY='srf_verified_operator_v1';
  const TOKEN_KEY='srf_server_session_token_v1';
