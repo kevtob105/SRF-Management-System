@@ -755,7 +755,7 @@ async function srfApiCall(payload,signal){
  const response=await fetch(SCRIPT_URL,{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal});
  const responseText=await response.text();let data;
  try{data=JSON.parse(responseText);}catch(e){throw new Error('Respons server bukan JSON. Periksa deployment Google Apps Script.');}
- if(!response.ok||!data||data.status!=='ok'){const failure=new Error(data?.message||('HTTP '+response.status));failure.code=data?.code||'SERVER_ERROR';throw failure;}
+ if(!response.ok||!data||data.status!=='ok'){const failure=new Error(data?.message||('HTTP '+response.status));failure.code=data?.code||'SERVER_ERROR';if(failure.code==='AUTH_REQUIRED'||failure.code==='PIN_CHANGE_REQUIRED'){srfServerToken='';try{sessionStorage.removeItem(SRF_SERVER_TOKEN_KEY);}catch(e){}document.dispatchEvent(new CustomEvent('srf-server-auth-required',{detail:{message:failure.message,code:failure.code}}));}throw failure;}
  return data;
 }
 const REPORTER_KEY = 'srf-paste-spreadsheet-reporter-v1';
@@ -4406,6 +4406,13 @@ render();
   saveServerToken('');activeUser='';activeRole='';mustChangePin=false;
   try{sessionStorage.removeItem(VERIFIED_SESSION_KEY);localStorage.removeItem(OPERATOR_KEY);}catch(e){}
  }
+ document.addEventListener('srf-server-auth-required',event=>{
+  if(document.body.classList.contains('auth-locked'))return;
+  clearLocalServerSession();
+  showGate();
+  const message=event.detail?.message;
+  if(message)alert(message+' Silakan login kembali.');
+ });
  function applyAccountToWorkspace(acct,role){
   activeUser=normAcct(acct);activeRole=String(role||'REPORTER').toUpperCase();
   try{localStorage.setItem(OPERATOR_KEY,activeUser);sessionStorage.setItem(VERIFIED_SESSION_KEY,activeUser);}catch(e){}
