@@ -40,7 +40,7 @@ function initializeSrfSecurity() {
 
   const tempPins = [];
   Object.keys(SRF_ACCOUNTS).forEach(function(username) {
-    const tempPin = String(Math.floor(10000000 + Math.random() * 90000000));
+    const tempPin = generateTemporaryPin_();
     setAccountPin_(username, tempPin, true);
     tempPins.push({ username: username, role: SRF_ACCOUNTS[username], temporaryPin: tempPin });
   });
@@ -58,7 +58,7 @@ function initializeSrfSecurity() {
 function resetSrfAccountPin(username) {
   const clean = normalizeUsername_(username);
   if (!SRF_ACCOUNTS[clean]) throw new Error('Unknown SRF account: ' + clean);
-  const tempPin = String(Math.floor(10000000 + Math.random() * 90000000));
+  const tempPin = generateTemporaryPin_();
   setAccountPin_(clean, tempPin, true);
   Logger.log('Temporary PIN for ' + clean + ': ' + tempPin);
   return { username: clean, role: SRF_ACCOUNTS[clean], temporaryPin: tempPin };
@@ -152,6 +152,19 @@ function constantTimeEquals_(left, right) {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+function generateTemporaryPin_() {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    Utilities.getUuid(),
+    Utilities.Charset.UTF_8
+  );
+  const n = (((digest[0] & 255) * 0x1000000) +
+    ((digest[1] & 255) * 0x10000) +
+    ((digest[2] & 255) * 0x100) +
+    (digest[3] & 255));
+  return String(10000000 + (n % 90000000));
 }
 
 function setAccountPin_(username, pin, mustChange) {
@@ -257,6 +270,9 @@ function authError_(code, message) {
 }
 
 function login_(payload) {
+  if (PropertiesService.getScriptProperties().getProperty(AUTH_READY_KEY) !== 'true') {
+    throw authError_('AUTH_NOT_INITIALIZED', 'Autentikasi server belum diinisialisasi. Jalankan initializeSrfSecurity() dari Apps Script editor.');
+  }
   const username = normalizeUsername_(payload.username);
   const pin = String(payload.pin || '');
   if (!username || !SRF_ACCOUNTS[username]) {
@@ -337,6 +353,9 @@ function assertCanWriteRecord_(session, oldRecord, newRecord) {
       throw authError_('FORBIDDEN', 'Reporter hanya dapat mengubah SRF miliknya sendiri. Hubungi TIM INPUT untuk perubahan lintas-reporter.');
     }
   }
+
+  // Deleting an owned record is permitted; a null newRecord has no new owner to validate.
+  if (!newRecord) return;
 
   if (newOwners.length !== 1 || newOwners[0] !== username) {
     throw authError_('FORBIDDEN', 'Reporter hanya dapat membuat atau menyimpan SRF atas nama akunnya sendiri.');
