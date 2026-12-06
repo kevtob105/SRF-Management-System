@@ -3015,53 +3015,7 @@ render();
   enhancePersonCopyButtons();
 })();
 </script>
-<script>
-(function() {
-  const deleteAllBtn = document.getElementById('deleteAllButton');
-  if (!deleteAllBtn) return;
 
-  // Ubah ikon/teks tombol agar tim tahu tombol ini terkunci password
-  deleteAllBtn.innerHTML = '🔒 Hapus semua data';
-
-  // Hash SHA-256 untuk password default: "ADMIN2026"
-  // Ganti string di bawah ini dengan hasil hash password pilihan Anda sendiri
-  const ADMIN_PASSWORD_HASH = '1995620a6955a858380421c15447608f06614661630c574919e1036677944012';
-
-  async function sha256Hex(text) {
-    const data = new TextEncoder().encode(text);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-
-  // Tangkap klik tombol pada fase capture (sebelum listener lama berjalan)
-  deleteAllBtn.addEventListener('click', async function(e) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    const input = prompt('🔒 AKSES TERKUNCI\n\nMasukkan password admin untuk menghapus SELURUH data di Google Sheets:');
-    if (input === null) return; // Pengguna menekan Batal
-
-    const inputHash = await sha256Hex(input.trim());
-    if (inputHash !== ADMIN_PASSWORD_HASH) {
-      alert('❌ Password salah! Penghapusan dibatalkan.');
-      return;
-    }
-
-    if (!confirm('⚠️ KONFIRMASI AKHIR\n\nPassword benar. Tindakan ini akan menghapus SELURUH laporan SRF di Google Sheets untuk semua anggota tim secara permanen.\n\nLanjutkan?')) {
-      return;
-    }
-
-    const ok = await syncClearAllCloud();
-    if (ok) {
-      records = [];
-      render();
-      alert('✓ Seluruh data di Google Sheets berhasil dikosongkan.');
-    }
-  }, true);
-})();
-</script>
 <script>
 (function() {
   let lastCloudSignature = '';
@@ -4456,6 +4410,8 @@ render();
   activeUser=normAcct(acct);activeRole=String(role||'REPORTER').toUpperCase();
   try{localStorage.setItem(OPERATOR_KEY,activeUser);sessionStorage.setItem(VERIFIED_SESSION_KEY,activeUser);}catch(e){}
   ensureHeaderAccountControls(activeUser,activeRole);applyInputLockForAccount(activeUser);
+  const clearAllButton=document.getElementById('deleteAllButton');
+  if(clearAllButton)clearAllButton.hidden=activeRole!=='ADMIN';
   if(typeof window.applyReporterDropdownFilterForAccount==='function')window.applyReporterDropdownFilterForAccount(activeUser);
  }
  function openCustomPinModal(acct,mandatory){
@@ -4626,6 +4582,64 @@ render();
       return result;
     });
   };
+})();
+</script>
+
+<script>
+(function() {
+  const ADMIN_USERS = new Set(['TIM INPUT - ISAN','TIM INPUT - RONALDO','TIM INPUT - RAHMA','KEVIN']);
+
+  function getVerifiedUser() {
+    try { return String(sessionStorage.getItem('srf_verified_operator_v1') || '').trim().toUpperCase(); }
+    catch (e) { return ''; }
+  }
+
+  function recordOwners(record) {
+    const values = Array.isArray(record && record.reporters) ? record.reporters : [record && record.reporter];
+    return [...new Set(values.map(x => String(x || '').trim().toUpperCase()).filter(Boolean))];
+  }
+
+  function canTouchLinkedRecords(list) {
+    const user = getVerifiedUser();
+    if (!user) {
+      alert('Sesi login server tidak tersedia. Silakan login kembali.');
+      return false;
+    }
+    if (ADMIN_USERS.has(user)) return true;
+    const blocked = (list || []).filter(record => {
+      const owners = recordOwners(record);
+      return owners.length !== 1 || owners[0] !== user;
+    });
+    if (!blocked.length) return true;
+    alert('Akses terbatas: Reporter hanya dapat menggabungkan atau menautkan SRF miliknya sendiri. Hubungi TIM INPUT atau KEVIN untuk perubahan lintas-reporter.');
+    return false;
+  }
+
+  if (typeof window.mergeDuplicateRecords === 'function') {
+    const originalMerge = window.mergeDuplicateRecords;
+    window.mergeDuplicateRecords = async function(sourceId) {
+      const source = records.find(r => r.id === sourceId);
+      if (!source) return originalMerge.apply(this, arguments);
+      const key = srfKey(source.srf);
+      const candidates = records.filter(r => r.id !== source.id && srfKey(r.srf) === key);
+      if (!candidates.length) return originalMerge.apply(this, arguments);
+      if (!canTouchLinkedRecords([source, ...candidates])) return;
+      return originalMerge.apply(this, arguments);
+    };
+  }
+
+  if (typeof window.markAsCumulativeContinuation === 'function') {
+    const originalContinue = window.markAsCumulativeContinuation;
+    window.markAsCumulativeContinuation = async function(sourceId) {
+      const source = records.find(r => r.id === sourceId);
+      if (!source) return;
+      const key = srfKey(source.srf);
+      const candidates = records.filter(r => r.id !== source.id && srfKey(r.srf) === key);
+      if (!candidates.length) return originalContinue.apply(this, arguments);
+      if (!canTouchLinkedRecords([source, ...candidates])) return;
+      return originalContinue.apply(this, arguments);
+    };
+  }
 })();
 </script>
 
