@@ -470,10 +470,6 @@ body.auth-locked > main {
 @media(max-width:420px){.srf-performance-board{padding:10px}.srf-perf-kpis{grid-template-columns:1fr 1fr}.srf-perf-kpi:last-child{grid-column:1/-1}.srf-perf-head{display:grid}.srf-perf-controls{justify-content:flex-start}.srf-perf-personal-count strong{font-size:30px}}
 
 
-/* Temporary mobile login diagnostics v1.28.2 */
-.srf-login-diagnostics{position:fixed;z-index:10050;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;background:#102b40;color:#f3f8fb;border:1px solid #75b9b6;border-radius:12px;box-shadow:0 12px 32px #001b2b55;padding:12px 14px;font:12px/1.5 Consolas,Monaco,monospace}
-.srf-login-diagnostics[hidden]{display:none!important}.srf-login-diagnostics-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;font:700 12px Inter,Segoe UI,Arial,sans-serif}.srf-login-diagnostics-actions{display:flex;gap:6px}.srf-login-diagnostics button{border:1px solid #ffffff45;border-radius:7px;background:#ffffff14;color:#fff;padding:5px 8px;font-size:10px;font-weight:750;cursor:pointer}.srf-login-diagnostics pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#c9f2e8}
-@media(max-width:520px){.srf-login-diagnostics{right:8px;bottom:8px;width:calc(100vw - 16px);max-height:38vh}}
 </style>
 </head>
 <body>
@@ -504,10 +500,6 @@ body.auth-locked > main {
       <div class="auth-foot">Akses dibatasi berdasarkan peran Reporter & Tim Input</div>
     </div>
   </div>
-  <section class="srf-login-diagnostics" id="srfLoginDiagnostics" aria-live="polite" hidden>
-    <div class="srf-login-diagnostics-head"><span>Diagnostik Login (sementara)</span><div class="srf-login-diagnostics-actions"><button type="button" id="srfLoginDiagnosticsCopy">Salin timing</button><button type="button" id="srfLoginDiagnosticsClose" aria-label="Tutup diagnostik">Tutup</button></div></div>
-    <pre id="srfLoginDiagnosticsOutput">Menunggu login berhasil…</pre>
-  </section>
   <div class="pin-modal-backdrop" id="customPinModal" role="dialog" aria-modal="true" aria-labelledby="customPinTitle" hidden>
   <div class="pin-modal-card">
     <h3 id="customPinTitle">Atur PIN Pribadi</h3>
@@ -4495,22 +4487,8 @@ render();
   mustChangePin=false;applyAccountToWorkspace(acct,role);
   document.getElementById('authGate').hidden=true;document.getElementById('customPinModal').hidden=true;
   document.body.classList.remove('auth-locked');
-  const workspaceStartedAt = performance.now();
   if(typeof startSrfWorkspace==='function')startSrfWorkspace();
-  window.srfWorkspaceInitializeMs = Math.round(performance.now() - workspaceStartedAt);
-  console.info('[SRF_WORKSPACE_TIMING] initializeMs=' + window.srfWorkspaceInitializeMs);
  }
- function showSrfLoginDiagnostics(text){
-  const panel=document.getElementById('srfLoginDiagnostics'),output=document.getElementById('srfLoginDiagnosticsOutput');
-  if(!panel||!output)return;output.textContent=text;panel.hidden=false;
- }
- document.getElementById('srfLoginDiagnosticsClose')?.addEventListener('click',()=>{const panel=document.getElementById('srfLoginDiagnostics');if(panel)panel.hidden=true;});
- document.getElementById('srfLoginDiagnosticsCopy')?.addEventListener('click',async()=>{
-  const output=document.getElementById('srfLoginDiagnosticsOutput'),button=document.getElementById('srfLoginDiagnosticsCopy');
-  if(!output||!button)return;
-  try{await navigator.clipboard.writeText(output.textContent||'');button.textContent='Tersalin';}
-  catch(err){button.textContent='Salin manual';}
- });
  async function acceptLoginResponse(data){
   saveServerToken(data.token);applyAccountToWorkspace(data.username,data.role);document.getElementById('authGate').hidden=true;
   if(data.mustChangePin){mustChangePin=true;document.body.classList.add('auth-locked');openCustomPinModal(data.username,true);return;}
@@ -4527,22 +4505,9 @@ render();
   freshForm.addEventListener('submit',async e=>{
    e.preventDefault();const chosen=normAcct(document.getElementById('authUserSelect')?.value),pin=String(document.getElementById('authPinInput')?.value||'');
    const error=document.getElementById('authErrorBox'),submit=freshForm.querySelector('[type="submit"]');if(submit)submit.disabled=true;if(error){error.hidden=true;error.textContent='';}
-   const loginStartedAt = performance.now();
    try{
     const data=await srfApiCall({action:'login',username:chosen,pin:pin});
-    const serverRoundTripMs = performance.now() - loginStartedAt;
     await acceptLoginResponse(data);
-    const totalUntilWorkspaceMs = Math.round(performance.now() - loginStartedAt);
-    const serverTiming = data.diagnostics || {};
-    const timingText = '[SRF_LOGIN_TIMING] browserRoundTripMs=' + Math.round(serverRoundTripMs) +
-      ' totalUntilWorkspaceMs=' + totalUntilWorkspaceMs +
-      '\n[SRF_SERVER_TIMING] verifyPinMs=' + (Number.isFinite(Number(serverTiming.verifyPinMs)) ? serverTiming.verifyPinMs : 'not-returned') +
-      ' issueSessionMs=' + (Number.isFinite(Number(serverTiming.issueSessionMs)) ? serverTiming.issueSessionMs : 'not-returned') +
-      ' totalServerMs=' + (Number.isFinite(Number(serverTiming.totalServerMs)) ? serverTiming.totalServerMs : 'not-returned') +
-      '\n[SRF_WORKSPACE_TIMING] initializeMs=' +
-      (Number.isFinite(window.srfWorkspaceInitializeMs) ? window.srfWorkspaceInitializeMs : 'not-measured');
-    console.info(timingText);
-    showSrfLoginDiagnostics(timingText);
    }
    catch(err){if(error){error.textContent=err.message||'Login gagal. Periksa akun dan PIN.';error.hidden=false;}const inp=document.getElementById('authPinInput');if(inp){inp.value='';inp.focus();}}
    finally{if(submit)submit.disabled=false;}
