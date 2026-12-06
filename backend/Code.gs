@@ -157,13 +157,12 @@ function constantTimeEquals_(left, right) {
 function generateTemporaryPin_() {
   const digest = Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256,
-    Utilities.getUuid(),
+    Utilities.getUuid() + Utilities.getUuid(),
     Utilities.Charset.UTF_8
   );
-  const n = (((digest[0] & 255) * 0x1000000) +
-    ((digest[1] & 255) * 0x10000) +
-    ((digest[2] & 255) * 0x100) +
-    (digest[3] & 255));
+  // Five digest bytes provide a 40-bit source before mapping to the 8-digit range.
+  let n = 0;
+  for (let i = 0; i < 5; i++) n = n * 256 + (digest[i] & 255);
   return String(10000000 + (n % 90000000));
 }
 
@@ -213,7 +212,23 @@ function newSessionToken_() {
     Utilities.getUuid().replace(/-/g, '');
 }
 
+function cleanupExpiredSessions_() {
+  const props = PropertiesService.getScriptProperties();
+  const all = props.getProperties();
+  const now = Date.now();
+  Object.keys(all).forEach(function(key) {
+    if (key.indexOf(SESSION_PREFIX) !== 0) return;
+    try {
+      const session = JSON.parse(all[key]);
+      if (!session || Number(session.expiresAt) <= now) props.deleteProperty(key);
+    } catch (err) {
+      props.deleteProperty(key);
+    }
+  });
+}
+
 function issueSession_(username) {
+  cleanupExpiredSessions_();
   const clean = normalizeUsername_(username);
   const token = newSessionToken_();
   const forceChange = PropertiesService.getScriptProperties()
