@@ -4485,7 +4485,10 @@ render();
  async function unlockWorkspace(acct,role){
   mustChangePin=false;applyAccountToWorkspace(acct,role);
   document.getElementById('authGate').hidden=true;document.getElementById('customPinModal').hidden=true;
-  document.body.classList.remove('auth-locked');if(typeof startSrfWorkspace==='function')startSrfWorkspace();
+  document.body.classList.remove('auth-locked');
+  const workspaceStartedAt = performance.now();
+  if(typeof startSrfWorkspace==='function')startSrfWorkspace();
+  console.info('[SRF_WORKSPACE_TIMING] initializeMs=' + Math.round(performance.now() - workspaceStartedAt));
  }
  async function acceptLoginResponse(data){
   saveServerToken(data.token);applyAccountToWorkspace(data.username,data.role);document.getElementById('authGate').hidden=true;
@@ -4503,7 +4506,14 @@ render();
   freshForm.addEventListener('submit',async e=>{
    e.preventDefault();const chosen=normAcct(document.getElementById('authUserSelect')?.value),pin=String(document.getElementById('authPinInput')?.value||'');
    const error=document.getElementById('authErrorBox'),submit=freshForm.querySelector('[type="submit"]');if(submit)submit.disabled=true;if(error){error.hidden=true;error.textContent='';}
-   try{const data=await srfApiCall({action:'login',username:chosen,pin:pin});await acceptLoginResponse(data);}
+   const loginStartedAt = performance.now();
+   try{
+    const data=await srfApiCall({action:'login',username:chosen,pin:pin});
+    const serverRoundTripMs = performance.now() - loginStartedAt;
+    await acceptLoginResponse(data);
+    console.info('[SRF_LOGIN_TIMING] browserRoundTripMs=' + Math.round(serverRoundTripMs) +
+      ' totalUntilWorkspaceMs=' + Math.round(performance.now() - loginStartedAt));
+   }
    catch(err){if(error){error.textContent=err.message||'Login gagal. Periksa akun dan PIN.';error.hidden=false;}const inp=document.getElementById('authPinInput');if(inp){inp.value='';inp.focus();}}
    finally{if(submit)submit.disabled=false;}
   });
