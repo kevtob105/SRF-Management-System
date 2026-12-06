@@ -24,7 +24,8 @@ const AUTH_READY_KEY = 'SRF_AUTH_V1_INITIALIZED';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const PIN_MIN_LENGTH = 6;
 const PIN_MAX_LENGTH = 32;
-const PIN_HASH_ROUNDS = 12000;
+const PIN_HASH_ROUNDS = 2000;
+const PIN_HASH_ROUNDS_LEGACY = 12000;
 const LOGIN_FAIL_LIMIT = 5;
 const LOGIN_FAIL_TTL_SEC = 15 * 60;
 
@@ -149,12 +150,13 @@ function sha256Hex_(value) {
   return bytesToHex_(bytes);
 }
 
-function hashPin_(username, salt, pin) {
+function hashPin_(username, salt, pin, rounds) {
   // Iterated HMAC-SHA256 with a per-account random salt.
-  // PINs are additionally rate-limited at login because short numeric secrets
-  // have a smaller search space than normal passwords.
+  // The lower round count is a deliberate speed/security trade-off for this
+  // small internal app; login rate limiting remains enabled.
+  const iterations = Math.max(1, Number(rounds) || PIN_HASH_ROUNDS);
   let value = normalizeUsername_(username) + ':' + String(salt) + ':' + String(pin);
-  for (let i = 0; i < PIN_HASH_ROUNDS; i++) {
+  for (let i = 0; i < iterations; i++) {
     const signature = Utilities.computeHmacSha256Signature(
       value,
       String(salt),
@@ -193,10 +195,11 @@ function setAccountPin_(username, pin, mustChange) {
     throw new Error('PIN must contain ' + PIN_MIN_LENGTH + '–' + PIN_MAX_LENGTH + ' characters.');
   }
   const salt = Utilities.getUuid() + Utilities.getUuid();
-  const hash = hashPin_(clean, salt, value);
+  const hash = hashPin_(clean, salt, value, PIN_HASH_ROUNDS);
   const props = {};
   props[accountPropKey_(clean, 'SALT')] = salt;
   props[accountPropKey_(clean, 'HASH')] = hash;
+  props[accountPropKey_(clean, 'ROUNDS')] = String(PIN_HASH_ROUNDS);
   props[accountPropKey_(clean, 'FORCE_CHANGE')] = mustChange ? 'true' : 'false';
   PropertiesService.getScriptProperties().setProperties(props, false);
 }
@@ -207,7 +210,22 @@ function verifyPin_(username, pin) {
   const salt = props.getProperty(accountPropKey_(clean, 'SALT'));
   const expected = props.getProperty(accountPropKey_(clean, 'HASH'));
   if (!salt || !expected) return false;
-  return constantTimeEquals_(hashPin_(clean, salt, pin), expected);
+
+  // Existing accounts without a ROUNDS property were created with 12,000
+  // iterations. Verify using their original setting, then transparently
+  // rehash a successful login using the current 2,000-iteration setting.
+  const storedRounds = Number(props.getProperty(accountPropKey_(clean, 'ROUNDS'))) || PIN_HASH_ROUNDS_LEGACY;
+  const valid = constantTimeEquals_(hashPin_(clean, salt, pin, storedRounds), expected);
+  if (!valid) return false;
+
+  if (storedRounds !== PIN_HASH_ROUNDS) {
+    const upgradedHash = hashPin_(clean, salt, pin, PIN_HASH_ROUNDS);
+    const updates = {};
+    updates[accountPropKey_(clean, 'HASH')] = upgradedHash;
+    updates[accountPropKey_(clean, 'ROUNDS')] = String(PIN_HASH_ROUNDS);
+    props.setProperties(updates, false);
+  }
+  return true;
 }
 
 function loginRateLimitKey_(username) {
