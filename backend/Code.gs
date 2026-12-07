@@ -665,7 +665,7 @@ function doPost(e) {
             const doneKey = stage + 'Done';
             const priorDone = !!(oldRecord && oldRecord[doneKey]);
             const requestedDone = !!item[doneKey];
-            if (requestedDone && !priorDone && !checklistStageAllowed_(session, stage)) {
+            if (requestedDone && !priorDone && !(stage === 'estimasi' && item.estimasiInherited === true) && !checklistStageAllowed_(session, stage)) {
               throw authError_('FORBIDDEN', 'Akun ini tidak memiliki akses checklist ' + (stage === 'estimasi' ? 'Estimasi' : 'Aktual') + '. Hubungi ADMIN.');
             }
           });
