@@ -405,6 +405,31 @@ function isAdmin_(session) {
   return !!session && session.role === 'ADMIN';
 }
 
+
+// Checklist access: defaults deny for REPORTER; grants are persistent until ADMIN revokes.
+const CHECKLIST_ACCESS_PREFIX = 'SRF_CHECKLIST_ACCESS_';
+function checklistAccessFor_(username) {
+  const clean = normalizeUsername_(username);
+  const raw = PropertiesService.getScriptProperties().getProperty(CHECKLIST_ACCESS_PREFIX + clean);
+  if (!raw) return { estimasi: false, aktual: false };
+  try {
+    const value = JSON.parse(raw) || {};
+    return { estimasi: value.estimasi === true, aktual: value.aktual === true };
+  } catch (err) { return { estimasi: false, aktual: false }; }
+}
+function setChecklistAccess_(username, access) {
+  const clean = normalizeUsername_(username);
+  if (SRF_ACCOUNTS[clean] !== 'REPORTER') throw authError_('BAD_REQUEST', 'Akses checklist hanya dapat diberikan kepada akun REPORTER.');
+  const value = { estimasi: access.estimasi === true, aktual: access.aktual === true };
+  PropertiesService.getScriptProperties().setProperty(CHECKLIST_ACCESS_PREFIX + clean, JSON.stringify(value));
+  return value;
+}
+function checklistStageAllowed_(session, stage) {
+  if (isAdmin_(session)) return true;
+  const access = checklistAccessFor_(session.username);
+  return access[stage] === true;
+}
+
 function recordOwners_(record) {
   if (!record || typeof record !== 'object') return [];
   const source = Array.isArray(record.reporters) ? record.reporters : [record.reporter];
@@ -578,6 +603,23 @@ function doPost(e) {
       throw authError_('PIN_CHANGE_REQUIRED', 'Ubah PIN sementara sebelum mengakses data SRF.');
     }
 
+    if (action === 'checklistAccess') {
+      if (isAdmin_(session)) {
+        const reporters = Object.keys(SRF_ACCOUNTS).filter(function(name) { return SRF_ACCOUNTS[name] === 'REPORTER'; });
+        const access = {};
+        reporters.forEach(function(name) { access[name] = checklistAccessFor_(name); });
+        return jsonResponse({ status: 'ok', access: access, reporters: reporters });
+      }
+      return jsonResponse({ status: 'ok', access: checklistAccessFor_(session.username) });
+    }
+
+    if (action === 'setChecklistAccess') {
+      if (!isAdmin_(session)) throw authError_('FORBIDDEN', 'Hanya ADMIN yang dapat mengatur akses checklist.');
+      const target = normalizeUsername_(payload.username);
+      const access = setChecklistAccess_(target, payload.access || {});
+      return jsonResponse({ status: 'ok', username: target, access: access });
+    }
+
     if (action === 'version') {
       return jsonResponse({ status: 'ok', version: getSrfDataVersion_() });
     }
@@ -619,6 +661,14 @@ function doPost(e) {
             item.reporter = session.username;
           }
 
+          ['estimasi','aktual'].forEach(function(stage) {
+            const doneKey = stage + 'Done';
+            const priorDone = !!(oldRecord && oldRecord[doneKey]);
+            const requestedDone = !!item[doneKey];
+            if (requestedDone && !priorDone && !(stage === 'estimasi' && item.estimasiInherited === true) && !checklistStageAllowed_(session, stage)) {
+              throw authError_('FORBIDDEN', 'Akun ini tidak memiliki akses checklist ' + (stage === 'estimasi' ? 'Estimasi' : 'Aktual') + '. Hubungi ADMIN.');
+            }
+          });
           enforceChecklistAudit_(item, oldRecord, session);
         });
 
