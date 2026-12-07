@@ -2270,8 +2270,8 @@ function renderCore() {
       }).join('') +
       '</tbody></table>' +
       '<div class="record-actions"><div class="workflow-checks">' +
-      '<label class="workflow-check"><input type="checkbox" data-stage="estimasi" data-id="' + esc(r.id) + '" ' + (r.estimasiDone ? 'checked' : '') + '> Estimasi</label>' +
-      '<label class="workflow-check' + (completed ? '' : ' locked') + '"' + actLockTitle + '><input type="checkbox" data-stage="aktual" data-id="' + esc(r.id) + '" ' + (r.aktualDone ? 'checked' : '') + ' ' + (completed ? '' : 'disabled') + '> Aktual' + (completed ? '' : ' <span class="workflow-lock-note">(Menunggu Completed)</span>') + '</label>' +
+      '<label class="workflow-check"><input type="checkbox" data-stage="estimasi" data-id="' + esc(r.id) + '" ' + (r.estimasiDone ? 'checked' : '') + ' ' + (window.srfChecklistAllowed && window.srfChecklistAllowed('estimasi') ? '' : 'disabled title="Checklist Estimasi tidak diizinkan untuk akun ini; hubungi ADMIN."') + '> Estimasi</label>' +
+      '<label class="workflow-check' + (completed ? '' : ' locked') + '"' + actLockTitle + '><input type="checkbox" data-stage="aktual" data-id="' + esc(r.id) + '" ' + (r.aktualDone ? 'checked' : '') + ' ' + (completed && window.srfChecklistAllowed && window.srfChecklistAllowed('aktual') ? '' : 'disabled title="Checklist Aktual memerlukan SRF Completed dan izin ADMIN."') + '> Aktual' + (completed ? '' : ' <span class="workflow-lock-note">(Menunggu Completed)</span>') + '</label>' +
       '</div><div class="card-action-buttons">' +
       (hasDuplicateSrf(r) ? '<button class="row-merge" data-merge="' + esc(r.id) + '" title="Gabungkan kartu ini ke kartu lain dengan nomor SRF yang sama">Merge</button>' : '') +
       '<button class="row-delete" data-delete="' + esc(r.id) + '">Hapus SRF</button></div></div></article>';
@@ -4784,6 +4784,57 @@ render();
       if(overlay)overlay.hidden=true;
     }
   };
+})();
+</script>
+
+
+<script>
+(function(){
+ const ADMINS=['TIM INPUT - ISAN','TIM INPUT - RONALDO','TIM INPUT - RAHMA','KEVIN'];
+ const REPORTERS=['DAVID','ALDI','AFIF','ALFIN','MAZLAN','STEVEN'];
+ let access={estimasi:false,aktual:false}, allAccess={}, isAdmin=false, user='';
+ window.srfChecklistAllowed=function(stage){return isAdmin===true || access[stage]===true;};
+ async function refreshAccess(){
+   user=String(sessionStorage.getItem('srf_verified_operator_v1')||'').trim().toUpperCase();
+   isAdmin=ADMINS.includes(user);
+   try{
+    const data=await srfApiCall({action:'checklistAccess'});
+    if(data.status==='ok'){access=data.access||{estimasi:false,aktual:false};allAccess=data.access||{};}
+   }catch(e){access={estimasi:false,aktual:false};allAccess={};}
+   renderAdminPanel();
+   if(typeof render==='function')render();
+ }
+ function renderAdminPanel(){
+  const dashboard=document.getElementById('dashboardPanel');if(!dashboard)return;
+  let panel=document.getElementById('adminChecklistAccessPanel');
+  if(!isAdmin){if(panel)panel.remove();return;}
+  if(!panel){
+   panel=document.createElement('section');panel.id='adminChecklistAccessPanel';panel.className='dashboard-card';panel.style.cssText='margin:16px 0;border:1px solid #b9e2dc;background:#f7fcfb;padding:15px;border-radius:12px;';
+   dashboard.appendChild(panel);
+  }
+  const selected=String(document.getElementById('adminChecklistReporter')?.value||REPORTERS[0]);
+  const grants=allAccess[selected]||{estimasi:false,aktual:false};
+  panel.innerHTML='<h4 style="font-size:13px;margin-bottom:5px;">Akses Checklist Reporter</h4><p class="chart-sub">Berikan akses Estimasi dan/atau Aktual. Izin berlaku tanpa batas waktu sampai ADMIN mencabutnya.</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><label style="font-size:11px;font-weight:700;">Akun Reporter <select id="adminChecklistReporter" style="padding:8px;border:1px solid #dce5eb;border-radius:8px;">'+REPORTERS.map(name=>'<option value="'+name+'" '+(name===selected?'selected':'')+'>'+name+'</option>').join('')+'</select></label><label style="font-size:11px;"><input type="checkbox" id="adminGrantEstimasi" '+(grants.estimasi?'checked':'')+'> Estimasi</label><label style="font-size:11px;"><input type="checkbox" id="adminGrantAktual" '+(grants.aktual?'checked':'')+'> Aktual</label><button type="button" class="btn primary" id="adminSaveChecklistAccess">Simpan Akses</button><span id="adminChecklistAccessStatus" style="font-size:11px;color:#526879;"></span></div>';
+  panel.querySelector('#adminChecklistReporter').addEventListener('change',renderAdminPanel);
+  panel.querySelector('#adminSaveChecklistAccess').addEventListener('click',async function(){
+   const btn=this;btn.disabled=true;
+   const target=panel.querySelector('#adminChecklistReporter').value;
+   const grants={estimasi:panel.querySelector('#adminGrantEstimasi').checked,aktual:panel.querySelector('#adminGrantAktual').checked};
+   const status=panel.querySelector('#adminChecklistAccessStatus');status.textContent='Menyimpan...';
+   try{const data=await srfApiCall({action:'setChecklistAccess',username:target,access:grants});if(data.status!=='ok')throw new Error(data.message||'Tidak berhasil');
+    allAccess[target]=data.access;status.textContent='Tersimpan. Berlaku sampai dicabut ADMIN.';refreshAccess();
+   }catch(e){status.textContent='Gagal: '+(e.message||'kesalahan');}
+   finally{btn.disabled=false;}
+  });
+ }
+ function onGateChange(){
+  const gate=document.getElementById('authGate');
+  if(gate&&gate.hidden&&!document.body.classList.contains('auth-locked'))refreshAccess();
+ }
+ const gate=document.getElementById('authGate');
+ if(gate)new MutationObserver(onGateChange).observe(gate,{attributes:true,attributeFilter:['hidden']});
+ document.addEventListener('srf-checklist-access-refresh',refreshAccess);
+ if(gate&&gate.hidden&&!document.body.classList.contains('auth-locked'))refreshAccess();
 })();
 </script>
 
