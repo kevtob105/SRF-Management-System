@@ -4756,6 +4756,28 @@ render();
     try{
       return await originalSyncUpsert.apply(this,arguments);
     }finally{
+      // Jangan tutup overlay jika addParsed masih menyelesaikan proses parse/render.
+      if(overlay&&!window.__srfParseUploadBusy)overlay.hidden=true;
+    }
+  };
+})();
+</script>
+
+<script>
+(function(){
+  // Buka overlay segera saat tombol Parse & kirim ditekan, sebelum parseReports
+  // dan proses sinkron lain berjalan. RAF memberi browser kesempatan menggambar overlay.
+  if(typeof window.addParsed!=='function')return;
+  const originalAddParsed=window.addParsed;
+  window.addParsed=async function(){
+    const overlay=document.getElementById('srfUploadLoading');
+    window.__srfParseUploadBusy=true;
+    if(overlay)overlay.hidden=false;
+    try{
+      await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+      return await originalAddParsed.apply(this,arguments);
+    }finally{
+      window.__srfParseUploadBusy=false;
       if(overlay)overlay.hidden=true;
     }
   };
