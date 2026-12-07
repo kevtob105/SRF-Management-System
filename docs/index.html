@@ -4280,7 +4280,10 @@ render();
     }
 
     allRecords.forEach(r => {
-      if (r.estimasiDone && r.estimasiBy) {
+      // Checklist Estimasi yang otomatis diwariskan pada laporan kumulatif
+      // bukan tindakan input manual; jangan atribusikan ke reporter uploader
+      // pada leaderboard maupun rincian checklist.
+      if (r.estimasiDone && r.estimasiBy && !r.estimasiInherited) {
         recordAction(r.estimasiAt || r.reportDate, r.estimasiBy, 'est', r);
       }
       if (r.aktualDone && r.aktualBy) {
