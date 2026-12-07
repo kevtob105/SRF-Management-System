@@ -328,6 +328,8 @@ textarea{width:100%;min-height:220px;resize:vertical;border:1px solid #cbd8e0;bo
 .srf-login-loading-message{font-size:12px;color:#718391}
 @keyframes srfLoginSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.srf-login-spinner{animation-duration:1.8s}}
+.srf-upload-loading{position:fixed;inset:0;z-index:20010;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(9,28,43,.72);backdrop-filter:blur(4px)}
+.srf-upload-loading[hidden]{display:none!important}
 .auth-foot {
   margin-top: 14px;
   text-align: center;
@@ -523,6 +525,13 @@ body.auth-locked > main {
       <div class="srf-login-spinner" aria-hidden="true"></div>
       <div class="srf-login-loading-title">Sedang masuk ke workspace</div>
       <div class="srf-login-loading-message" id="srfLoginLoadingMessage">Memverifikasi akun Anda...</div>
+    </div>
+  </div>
+  <div class="srf-upload-loading" id="srfUploadLoading" role="status" aria-live="polite" hidden>
+    <div class="srf-login-loading-card">
+      <div class="srf-login-spinner" aria-hidden="true"></div>
+      <div class="srf-login-loading-title">Sedang mengunggah laporan</div>
+      <div class="srf-login-loading-message">Mengirim data ke Google Sheets. Mohon tunggu...</div>
     </div>
   </div>
   <div class="pin-modal-backdrop" id="customPinModal" role="dialog" aria-modal="true" aria-labelledby="customPinTitle" hidden>
@@ -4733,6 +4742,23 @@ render();
       return originalContinue.apply(this, arguments);
     };
   }
+})();
+</script>
+
+<script>
+(function(){
+  // Spinner ditampilkan selama operasi upsert/upload laporan ke cloud.
+  if(typeof window.syncUpsertCloud!=='function')return;
+  const originalSyncUpsert=window.syncUpsertCloud;
+  window.syncUpsertCloud=async function(){
+    const overlay=document.getElementById('srfUploadLoading');
+    if(overlay)overlay.hidden=false;
+    try{
+      return await originalSyncUpsert.apply(this,arguments);
+    }finally{
+      if(overlay)overlay.hidden=true;
+    }
+  };
 })();
 </script>
 
