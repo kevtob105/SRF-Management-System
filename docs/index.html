@@ -2980,7 +2980,18 @@ render();
     // Render ulang daftar & sinkronkan ke Google Sheets setelah animasi selesai (320ms)
     window.setTimeout(async function() {
       render();
-      await syncUpsertCloud(toSync);
+      for (const item of toSync) {
+        const result = await srfApiCall({
+          action: 'checklistUpdate',
+          id: item.id,
+          stage: box.dataset.stage,
+          checked: !!item[box.dataset.stage + 'Done']
+        });
+        if (!result || result.status !== 'ok') {
+          throw new Error(result?.message || 'Gagal menyimpan checklist');
+        }
+        Object.assign(item, result.record || {});
+      }
     }, 520);
   }, true);
 })();
