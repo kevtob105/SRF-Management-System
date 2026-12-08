@@ -473,6 +473,32 @@ function enforceChecklistAudit_(item, oldRecord, session) {
   item.checklistUpdatedAt = Date.now();
 }
 
+function stableJson_(value) {
+  if (Array.isArray(value)) return value.map(stableJson_);
+  if (value && typeof value === 'object') {
+    const out = {};
+    Object.keys(value).sort().forEach(function(key) { out[key] = stableJson_(value[key]); });
+    return out;
+  }
+  return value;
+}
+
+function isChecklistOnlyUpdate_(oldRecord, newRecord) {
+  if (!oldRecord || !newRecord) return false;
+  const checklistKeys = new Set([
+    'estimasiDone','aktualDone','estimasiBy','estimasiAt',
+    'aktualBy','aktualAt','checklistUpdatedAt'
+  ]);
+  const strip = function(value) {
+    const copy = JSON.parse(JSON.stringify(value || {}));
+    checklistKeys.forEach(function(key) { delete copy[key]; });
+    return stableJson_(copy);
+  };
+  return JSON.stringify(strip(oldRecord)) === JSON.stringify(strip(newRecord)) &&
+    (!!oldRecord.estimasiDone !== !!newRecord.estimasiDone ||
+     !!oldRecord.aktualDone !== !!newRecord.aktualDone);
+}
+
 function isContinueStatus_(record) {
   const status = String(record && record.status || '').trim();
   return /^continue\b/i.test(status);
@@ -679,7 +705,9 @@ function doPost(e) {
               item.reporter = oldRecord.reporter || session.username;
             }
           }
-          assertCanWriteRecord_(session, oldRecord, item);
+          const checklistOnlyCrossOwner = !isAdmin_(session) &&
+            oldRecord && recordOwners_(oldRecord).indexOf(session.username) === -1 &&
+            isChecklistOnlyUpdate_(oldRecord, item);
 
           ['estimasi','aktual'].forEach(function(stage) {
             const doneKey = stage + 'Done';
@@ -689,6 +717,14 @@ function doPost(e) {
               throw authError_('FORBIDDEN', 'Akun ini tidak memiliki akses checklist ' + (stage === 'estimasi' ? 'Estimasi' : 'Aktual') + '. Hubungi ADMIN.');
             }
           });
+          if (checklistOnlyCrossOwner) {
+            // Checklist-authorized reporters may update only checklist flags on any
+            // shared SRF; ownership metadata remains unchanged.
+            item.reporters = recordOwners_(oldRecord);
+            item.reporter = oldRecord.reporter || recordOwners_(oldRecord)[0] || '';
+          } else {
+            assertCanWriteRecord_(session, oldRecord, item);
+          }
           enforceChecklistAudit_(item, oldRecord, session);
         });
 
