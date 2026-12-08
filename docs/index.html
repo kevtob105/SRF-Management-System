@@ -2045,7 +2045,7 @@ Lanjutkan penghapusan?`))return;
  }
 });
 document.getElementById('deleteAllButton').addEventListener('click',async()=>{if(confirm('PERINGATAN: Ini akan menghapus SELURUH laporan di Google Sheets untuk semua anggota tim! Lanjutkan?')){const ok=await syncClearAllCloud();if(ok){records=[];render();}}});
-document.getElementById('recordList').addEventListener('change',async e=>{const box=e.target;if(!box?.dataset?.stage||!box?.dataset?.id)return;const row=records.find(r=>r.id===box.dataset.id);if(!row)return;row[box.dataset.stage+'Done']=box.checked;row.checklistUpdatedAt=Date.now();render();await syncUpsertCloud([row]);});
+document.getElementById('recordList').addEventListener('change',async e=>{const box=e.target;if(!box?.dataset?.stage||!box?.dataset?.id)return;const row=records.find(r=>r.id===box.dataset.id);if(!row)return;const stage=box.dataset.stage;const previous=!!row[stage+'Done'];row[stage+'Done']=box.checked;row.checklistUpdatedAt=Date.now();render();try{const data=await srfApiCall({action:'checklistUpdate',id:row.id,stage:stage,checked:box.checked});if(!data||data.status!=='ok')throw new Error(data?.message||'Gagal menyimpan checklist');Object.assign(row,data.record||{});render();}catch(err){row[stage+'Done']=previous;render();setSyncStatus('err','✕ Gagal menyimpan checklist: '+err.message);alert('Gagal menyimpan checklist: '+err.message);}});
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-copy-crew]');if(!button)return;
  const name=button.getAttribute('data-copy-crew')||'';
@@ -2980,7 +2980,18 @@ render();
     // Render ulang daftar & sinkronkan ke Google Sheets setelah animasi selesai (320ms)
     window.setTimeout(async function() {
       render();
-      await syncUpsertCloud(toSync);
+      for (const item of toSync) {
+        const result = await srfApiCall({
+          action: 'checklistUpdate',
+          id: item.id,
+          stage: box.dataset.stage,
+          checked: !!item[box.dataset.stage + 'Done']
+        });
+        if (!result || result.status !== 'ok') {
+          throw new Error(result?.message || 'Gagal menyimpan checklist');
+        }
+        Object.assign(item, result.record || {});
+      }
     }, 520);
   }, true);
 })();
