@@ -4754,6 +4754,9 @@ render();
   if(typeof window.syncUpsertCloud!=='function')return;
   const originalSyncUpsert=window.syncUpsertCloud;
   window.syncUpsertCloud=async function(){
+    // Checklist toggles also call syncUpsertCloud for a single SRF.
+    // Keep the full-screen upload spinner reserved for the explicit parse/upload flow.
+    if(!window.__srfParseUploadBusy)return originalSyncUpsert.apply(this,arguments);
     const overlay=document.getElementById('srfUploadLoading');
     if(overlay)overlay.hidden=false;
     try{
