@@ -483,8 +483,16 @@ function assertCanWriteRecord_(session, oldRecord, newRecord) {
 
   const username = session.username;
   const oldOwners = recordOwners_(oldRecord);
+  if (oldRecord && !newRecord) {
+    // Deletion remains restricted to a sole owner; shared ownership is not delete authority.
+    if (oldOwners.length !== 1 || oldOwners[0] !== username) {
+      throw authError_('FORBIDDEN', 'Reporter hanya dapat menghapus SRF miliknya sendiri dan bukan SRF lintas-reporter.');
+    }
+    return;
+  }
+
   if (oldRecord) {
-    const isOwnRecord = oldOwners.length === 1 && oldOwners[0] === username;
+    const isOwnRecord = oldOwners.indexOf(username) !== -1;
     if (!isOwnRecord) {
       if (!isContinueStatus_(oldRecord)) {
         throw authError_('FORBIDDEN', 'SRF lintas-reporter hanya dapat diperbarui saat status reporter sebelumnya masih Continue.');
