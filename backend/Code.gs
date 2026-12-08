@@ -473,6 +473,16 @@ function enforceChecklistAudit_(item, oldRecord, session) {
   item.checklistUpdatedAt = Date.now();
 }
 
+function stableJson_(value) {
+  if (Array.isArray(value)) return value.map(stableJson_);
+  if (value && typeof value === 'object') {
+    const out = {};
+    Object.keys(value).sort().forEach(function(key) { out[key] = stableJson_(value[key]); });
+    return out;
+  }
+  return value;
+}
+
 function isChecklistOnlyUpdate_(oldRecord, newRecord) {
   if (!oldRecord || !newRecord) return false;
   const checklistKeys = new Set([
@@ -482,7 +492,7 @@ function isChecklistOnlyUpdate_(oldRecord, newRecord) {
   const strip = function(value) {
     const copy = JSON.parse(JSON.stringify(value || {}));
     checklistKeys.forEach(function(key) { delete copy[key]; });
-    return copy;
+    return stableJson_(copy);
   };
   return JSON.stringify(strip(oldRecord)) === JSON.stringify(strip(newRecord)) &&
     (!!oldRecord.estimasiDone !== !!newRecord.estimasiDone ||
