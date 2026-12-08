@@ -473,24 +473,32 @@ function enforceChecklistAudit_(item, oldRecord, session) {
   item.checklistUpdatedAt = Date.now();
 }
 
+function isContinueStatus_(record) {
+  const status = String(record && record.status || '').trim();
+  return /^continue\b/i.test(status);
+}
+
 function assertCanWriteRecord_(session, oldRecord, newRecord) {
   if (isAdmin_(session)) return;
 
   const username = session.username;
   const oldOwners = recordOwners_(oldRecord);
-  const newOwners = recordOwners_(newRecord);
-
   if (oldRecord) {
-    if (oldOwners.length !== 1 || oldOwners[0] !== username) {
-      throw authError_('FORBIDDEN', 'Reporter hanya dapat mengubah SRF miliknya sendiri. Hubungi TIM INPUT untuk perubahan lintas-reporter.');
+    const isOwnRecord = oldOwners.length === 1 && oldOwners[0] === username;
+    if (!isOwnRecord) {
+      if (!isContinueStatus_(oldRecord)) {
+        throw authError_('FORBIDDEN', 'SRF lintas-reporter hanya dapat diperbarui saat status reporter sebelumnya masih Continue.');
+      }
+      // Keep previous ownership and append the authenticated reporter.
+      newRecord.reporters = [...new Set(oldOwners.concat([username]))];
+      newRecord.reporter = oldRecord.reporter || oldOwners[0] || username;
     }
   }
 
-  // Deleting an owned record is permitted; a null newRecord has no new owner to validate.
   if (!newRecord) return;
-
-  if (newOwners.length !== 1 || newOwners[0] !== username) {
-    throw authError_('FORBIDDEN', 'Reporter hanya dapat membuat atau menyimpan SRF atas nama akunnya sendiri.');
+  const newOwners = recordOwners_(newRecord);
+  if (!oldRecord && (newOwners.length !== 1 || newOwners[0] !== username)) {
+    throw authError_('FORBIDDEN', 'Reporter hanya dapat membuat SRF atas nama akunnya sendiri.');
   }
 }
 
@@ -656,8 +664,14 @@ function doPost(e) {
           // Stamp the authenticated reporter identity BEFORE ownership validation.
           // Submitted report text/metadata must not decide the owner of a new or updated record.
           if (!isAdmin_(session)) {
-            item.reporters = [session.username];
-            item.reporter = session.username;
+            if (!oldRecord) {
+              item.reporters = [session.username];
+              item.reporter = session.username;
+            } else if (recordOwners_(oldRecord).length === 1 &&
+                       recordOwners_(oldRecord)[0] === session.username) {
+              item.reporters = recordOwners_(oldRecord);
+              item.reporter = oldRecord.reporter || session.username;
+            }
           }
           assertCanWriteRecord_(session, oldRecord, item);
 
