@@ -1855,7 +1855,7 @@ function compactConflictNotes(record){
  return compact.slice(0,3).join('\n');
 }
 function parseWarning(r){const w=[];if(!crewEntries(r).length)w.push('Crew tidak terbaca');if(!r.supervisor)w.push('Supv kosong');if(!r.foreman)w.push('F/M kosong');if(!r.inspector)w.push('Insp kosong');if(r.hours===null||r.hours===''||r.hours===undefined)w.push('Jam kosong');if(!r.dimensions||!r.volume)w.push('Kubik tidak terbaca');if(r.hoursMismatch)w.push('Periksa total jam: total laporan '+fmt(r.hoursMismatch.declared)+' jam, rincian hari '+fmt(r.hoursMismatch.days)+' jam');if(r.unparsed&&r.unparsed.length)w.push('Catatan parser: '+r.unparsed.join(' | '));return w.join(', ')}
-function hasDuplicateSrf(record){const key=srfKey(record.srf);return !!key&&recordsWithSrfKey(key).length>1}
+function hasDuplicateSrf(record){if(record&&record.conflictResolved===true)return false;const key=srfKey(record.srf);return !!key&&recordsWithSrfKey(key).length>1}
 async function addParsed(){
  const text=document.getElementById('pasteArea').value;const parsed=parseReports(text);
  if(!parsed.length){alert('Laporan belum terbaca. Pastikan setiap laporan memiliki baris “Requestor : ...”.');return;}
@@ -1899,6 +1899,7 @@ async function addParsed(){
    return;
   }
   if(matches.length){
+   matches.forEach(x=>{x.conflictResolved=false;});
    const shortReason=[...new Set(comparisons.map(x=>conflictSummary(x.comparison)))].join('; ');
    const note='Nomor SRF sama; '+shortReason+'.';
    appendConflictNote(report,note);
@@ -1946,11 +1947,9 @@ async function mergeDuplicateRecords(sourceId){
  const confirmText=`KONFIRMASI MERGE MANUAL\n\nSRF: ${source.srf}\n\nKartu sumber: #${sourceIndex+1} — ${reporterLabel(source)}\nKartu tujuan: #${targetInfo.index+1} — ${reporterLabel(target)}\n\n${detail}\n\nData dari kartu sumber akan digabung ke kartu tujuan. Jika field identitas yang sama-sama terisi berbeda, nilai dari kartu sumber akan menjadi nilai utama. Reporter, data crew, dan catatan konflik akan dipertahankan.\n\nLanjutkan penggabungan?`;
  if(!confirm(confirmText))return;
  const merged=mergeSrfRecords(target,source);
- const mergeNote=`Data digabung manual dari reporter ${reporterLabel(source)}.`;
- appendConflictNote(merged,mergeNote);
- if(!comparison.same){
-  appendConflictNote(merged,'Merge manual; '+conflictSummary(comparison)+'.');
- }
+ // A confirmed merge resolves the conflict; do not keep stale conflict badges/notes.
+ merged.conflictNotes='';
+ merged.conflictResolved=true;
  const upserted=await syncUpsertCloud([merged]);
  if(!upserted)return;
  await syncDeleteCloud([source.id]);
@@ -3419,7 +3418,10 @@ render();
       });
     }
     const linkedRecords = records.filter(r => linkedIds.has(r.id));
-    linkedRecords.forEach(r => { r.conflictNotes = ''; });
+    linkedRecords.forEach(r => {
+      r.conflictNotes = '';
+      r.conflictResolved = true;
+    });
 
     const saved = await syncUpsertCloud(linkedRecords);
     if (saved) {
