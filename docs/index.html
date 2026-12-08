@@ -1878,7 +1878,18 @@ async function addParsed(){
   const compatible=comparisons.find(x=>x.comparison.same);
   if(compatible){
    const existing=compatible.record;
-   const shouldMerge=confirm('NOMOR SRF SAMA — DETAIL IDENTITAS COCOK\n\nSRF: '+report.srf+'\nReporter baru: '+reporter+'\nReporter tersimpan: '+reporterLabel(existing)+'\n\nOK = gabungkan sebagai laporan multi-day.\nBatal = simpan sebagai pekerjaan terpisah.');
+   const existingOwners=reporterNames(existing).map(x=>x.trim().toUpperCase());
+   const isCrossReporter=existingOwners.length!==1||existingOwners[0]!==String(reporter).trim().toUpperCase();
+   const isContinue=/^continue\b/i.test(String(existing.status||'').trim());
+   if(isCrossReporter&&!isContinue){
+    const note='Nomor SRF sama; pembaruan lintas-reporter tidak dilakukan karena status reporter sebelumnya bukan Continue.';
+    appendConflictNote(report,note);appendConflictNote(existing,note);
+    records.push(report);changedRecords.set(report.id,report);changedRecords.set(existing.id,existing);addedCount++;separateCount++;
+    autoSeparated.push('SRF '+(report.srf||'—')+' | status reporter sebelumnya bukan Continue');
+    return;
+   }
+   const warning=isCrossReporter?'\\n\\nPERINGATAN: SRF milik reporter lain dan masih berstatus Continue. Data akan digabung; reporter sebelumnya dipertahankan dan reporter Anda ditambahkan.':'';
+   const shouldMerge=confirm('NOMOR SRF SAMA — DETAIL IDENTITAS COCOK\\n\\nSRF: '+report.srf+'\\nReporter baru: '+reporter+'\\nReporter tersimpan: '+reporterLabel(existing)+warning+'\\n\\nOK = gabungkan sebagai laporan multi-day.\\nBatal = simpan sebagai pekerjaan terpisah.');
    if(shouldMerge){const updated=mergeSrfRecords(existing,report);Object.assign(existing,updated);changedRecords.set(existing.id,existing);mergedCount++;}
    else{
     const note='Nomor SRF sama; dipisah manual.';
@@ -1891,7 +1902,15 @@ async function addParsed(){
    const shortReason=[...new Set(comparisons.map(x=>conflictSummary(x.comparison)))].join('; ');
    const note='Nomor SRF sama; '+shortReason+'.';
    appendConflictNote(report,note);
-   matches.forEach(existing=>{appendConflictNote(existing,'Nomor SRF sama; laporan reporter lain dipisahkan.');changedRecords.set(existing.id,existing);});
+   matches.forEach(existing=>{
+    const owners=reporterNames(existing).map(x=>x.trim().toUpperCase());
+    const isOwn=owners.includes(String(reporter).trim().toUpperCase());
+    const canWarnExisting=isOwn||/^continue\\b/i.test(String(existing.status||'').trim());
+    if(canWarnExisting){
+     appendConflictNote(existing,'Nomor SRF sama; laporan reporter lain dipisahkan.');
+     changedRecords.set(existing.id,existing);
+    }
+   });
    records.push(report);changedRecords.set(report.id,report);addedCount++;separateCount++;
    autoSeparated.push('SRF '+(report.srf||'—')+' | '+shortReason);
   }else{records.push(report);changedRecords.set(report.id,report);addedCount++;}
@@ -4711,13 +4730,17 @@ render();
       return false;
     }
     if (ADMIN_USERS.has(user)) return true;
-    const blocked = (list || []).filter(record => {
+    const foreign = (list || []).filter(record => {
       const owners = recordOwners(record);
-      return owners.length !== 1 || owners[0] !== user;
+      return !owners.includes(user);
     });
-    if (!blocked.length) return true;
-    alert('Akses terbatas: Reporter hanya dapat menggabungkan atau menautkan SRF miliknya sendiri. Hubungi TIM INPUT atau KEVIN untuk perubahan lintas-reporter.');
-    return false;
+    if (!foreign.length) return true;
+    const blocked = foreign.filter(record => !/^continue\b/i.test(String(record.status || '').trim()));
+    if (blocked.length) {
+      alert('Pembaruan lintas-reporter hanya diizinkan jika status SRF milik reporter sebelumnya masih Continue. Data tidak diubah.');
+      return false;
+    }
+    return confirm('PERINGATAN PEMBARUAN LINTAS-REPORTER\\n\\nSRF ini masih berstatus Continue. Nama reporter sebelumnya akan tetap tersimpan dan akun Anda akan ditambahkan ke daftar reporter SRF.\\n\\nLanjutkan?');
   }
 
   if (typeof window.mergeDuplicateRecords === 'function') {
