@@ -681,6 +681,48 @@ function doPost(e) {
       const sheet = getSheet(SHEET_NAME);
       const index = readSheetIndex_(sheet);
 
+      if (action === 'checklistUpdate') {
+        const id = String(payload.id || '').trim();
+        const stage = String(payload.stage || '').trim().toLowerCase();
+        const checked = payload.checked === true;
+        if (!id || (stage !== 'estimasi' && stage !== 'aktual')) {
+          throw authError_('BAD_REQUEST', 'ID SRF atau tahap checklist tidak valid.');
+        }
+        if (!checklistStageAllowed_(session, stage)) {
+          throw authError_('FORBIDDEN', 'Akun ini tidak memiliki akses checklist ' + (stage === 'estimasi' ? 'Estimasi' : 'Aktual') + '. Hubungi ADMIN.');
+        }
+        const oldRecord = index.recordById[id] || null;
+        if (!oldRecord) throw authError_('NOT_FOUND', 'Kartu SRF tidak ditemukan: ' + id);
+        if (stage === 'aktual' && !/^completed\\b/i.test(String(oldRecord.status || '').trim())) {
+          throw authError_('FORBIDDEN', 'Checklist Aktual hanya dapat dicentang jika status SRF Completed.');
+        }
+        const updated = JSON.parse(JSON.stringify(oldRecord));
+        const doneKey = stage + 'Done';
+        const byKey = stage + 'By';
+        const atKey = stage + 'At';
+        updated[doneKey] = checked;
+        if (checked) {
+          updated[byKey] = session.username;
+          updated[atKey] = serverDateJakarta_();
+        } else {
+          delete updated[byKey];
+          delete updated[atKey];
+        }
+        updated.checklistUpdatedAt = Date.now();
+        const rowValues = [
+          id,
+          String(updated.srf || ''),
+          (Array.isArray(updated.reporters) ? updated.reporters : [updated.reporter]).filter(Boolean).join(', '),
+          (Array.isArray(updated.reportDates) ? updated.reportDates : [updated.reportDate]).filter(Boolean).join(', '),
+          String(updated.status || ''),
+          String(updated.location || ''),
+          JSON.stringify(updated)
+        ];
+        sheet.getRange(index.rowById[id], 1, 1, 7).setValues([rowValues]);
+        clearRecordsCache();
+        return jsonResponse({ status: 'ok', updated: 1, record: updated });
+      }
+
       if (action === 'upsert') {
         const items = Array.isArray(payload.records) ? payload.records : [];
         if (!items.length) return jsonResponse({ status: 'ok', updated: 0, inserted: 0 });
