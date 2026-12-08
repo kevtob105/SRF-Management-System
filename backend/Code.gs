@@ -652,14 +652,14 @@ function doPost(e) {
           if (seenIds[id]) throw authError_('BAD_REQUEST', 'ID kartu duplikat dalam satu permintaan: ' + id);
           seenIds[id] = true;
           const oldRecord = index.recordById[id] || null;
-          assertCanWriteRecord_(session, oldRecord, item);
 
-          // Reporter identity is taken from the authenticated server session.
-          // Admin may intentionally assign or merge records across reporters.
+          // Stamp the authenticated reporter identity BEFORE ownership validation.
+          // Submitted report text/metadata must not decide the owner of a new or updated record.
           if (!isAdmin_(session)) {
             item.reporters = [session.username];
             item.reporter = session.username;
           }
+          assertCanWriteRecord_(session, oldRecord, item);
 
           ['estimasi','aktual'].forEach(function(stage) {
             const doneKey = stage + 'Done';
