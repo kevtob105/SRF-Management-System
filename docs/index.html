@@ -1902,7 +1902,15 @@ async function addParsed(){
    const shortReason=[...new Set(comparisons.map(x=>conflictSummary(x.comparison)))].join('; ');
    const note='Nomor SRF sama; '+shortReason+'.';
    appendConflictNote(report,note);
-   matches.forEach(existing=>{appendConflictNote(existing,'Nomor SRF sama; laporan reporter lain dipisahkan.');changedRecords.set(existing.id,existing);});
+   matches.forEach(existing=>{
+    const owners=reporterNames(existing).map(x=>x.trim().toUpperCase());
+    const isOwn=owners.includes(String(reporter).trim().toUpperCase());
+    const canWarnExisting=isOwn||/^continue\\b/i.test(String(existing.status||'').trim());
+    if(canWarnExisting){
+     appendConflictNote(existing,'Nomor SRF sama; laporan reporter lain dipisahkan.');
+     changedRecords.set(existing.id,existing);
+    }
+   });
    records.push(report);changedRecords.set(report.id,report);addedCount++;separateCount++;
    autoSeparated.push('SRF '+(report.srf||'—')+' | '+shortReason);
   }else{records.push(report);changedRecords.set(report.id,report);addedCount++;}
@@ -4724,7 +4732,7 @@ render();
     if (ADMIN_USERS.has(user)) return true;
     const foreign = (list || []).filter(record => {
       const owners = recordOwners(record);
-      return !(owners.length === 1 && owners[0] === user);
+      return !owners.includes(user);
     });
     if (!foreign.length) return true;
     const blocked = foreign.filter(record => !/^continue\b/i.test(String(record.status || '').trim()));
