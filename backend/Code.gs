@@ -492,15 +492,13 @@ function assertCanWriteRecord_(session, oldRecord, newRecord) {
   }
 
   if (oldRecord) {
-    const isOwnRecord = oldOwners.indexOf(username) !== -1;
-    if (!isOwnRecord) {
-      if (!isContinueStatus_(oldRecord)) {
-        throw authError_('FORBIDDEN', 'SRF lintas-reporter hanya dapat diperbarui saat status reporter sebelumnya masih Continue.');
-      }
-      // Keep previous ownership and append the authenticated reporter.
-      newRecord.reporters = [...new Set(oldOwners.concat([username]))];
-      newRecord.reporter = oldRecord.reporter || oldOwners[0] || username;
+    const isExistingOwner = oldOwners.indexOf(username) !== -1;
+    if (!isExistingOwner && !isContinueStatus_(oldRecord)) {
+      throw authError_('FORBIDDEN', 'SRF lintas-reporter hanya dapat diperbarui saat status reporter sebelumnya masih Continue.');
     }
+    // Never drop existing owners from a record; append the authenticated reporter.
+    newRecord.reporters = [...new Set(oldOwners.concat([username]))];
+    newRecord.reporter = oldRecord.reporter || oldOwners[0] || username;
   }
 
   if (!newRecord) return;
