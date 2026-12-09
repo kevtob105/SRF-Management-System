@@ -2474,7 +2474,10 @@ function resolveOriginalEstimasiRecord(record, recordList) {
     srfKey(item.srf) === srfKey(record.srf) &&
     identityText(item.requestor) === identityText(record.requestor) &&
     identityText(item.location) === identityText(record.location) &&
-    reporterNames(item).some(name => reporterNames(record).some(other => identityText(name) === identityText(other)))
+    (
+      reporterNames(item).some(name => reporterNames(record).some(other => identityText(name) === identityText(other))) ||
+      /^continue\\b/i.test(String(item.status || '').trim())
+    )
   );
   candidates.sort((a,b) => {
     const ta=Number(a.estimasiTimestamp)||0, tb=Number(b.estimasiTimestamp)||0;
@@ -4224,7 +4227,10 @@ render();
     const sameReporter = incomingReporters.some(rep => existingReporters.includes(rep));
 
     if (sameReporter) return true;
-    return hasDifferentReportDate(existing, incoming);
+    // Reporter berbeda dapat mengunggah lanjutan kumulatif jika kartu sebelumnya
+    // masih berstatus Continue dan tanggal report memang berbeda.
+    return /^continue\\b/i.test(String(existing.status || '').trim()) &&
+      hasDifferentReportDate(existing, incoming);
   };
 
   // 4. Kecualikan JL MARINE dari deteksi duplikat & banner konflik
