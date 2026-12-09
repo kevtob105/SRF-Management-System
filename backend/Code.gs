@@ -693,7 +693,7 @@ function doPost(e) {
         }
         const oldRecord = index.recordById[id] || null;
         if (!oldRecord) throw authError_('NOT_FOUND', 'Kartu SRF tidak ditemukan: ' + id);
-        if (stage === 'aktual' && !/^completed\\b/i.test(String(oldRecord.status || '').trim())) {
+        if (stage === 'aktual' && !/^completed\b/i.test(String(oldRecord.status || '').trim())) {
           throw authError_('FORBIDDEN', 'Checklist Aktual hanya dapat dicentang jika status SRF Completed.');
         }
         const updated = JSON.parse(JSON.stringify(oldRecord));
