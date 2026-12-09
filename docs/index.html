@@ -2844,6 +2844,24 @@ render();
       const key = srfKey(report.srf);
       const matches = key ? records.filter(r => srfKey(r.srf) === key) : [];
 
+      // Jangan pernah mengubah kartu lama milik reporter lain bila statusnya bukan Continue.
+      // Pisahkan hanya laporan konflik ini; laporan lain dalam batch tetap dilanjutkan.
+      const blockedCrossReporter = findBlockedCrossReporterMatches(matches, reporter);
+      if (blockedCrossReporter.length) {
+        const completedSource = blockedCrossReporter.find(isSrfCompleted);
+        const note = completedSource
+          ? completedConflictDescription(completedSource)
+          : 'Nomor SRF sama; SRF milik reporter lain tidak dapat digabung karena status sebelumnya bukan Continue.';
+        appendConflictNote(report, note);
+        report.conflictResolved = false;
+        records.push(report);
+        changedRecords.set(report.id, report);
+        addedCount++;
+        separateCount++;
+        autoSeparated.push('SRF ' + (report.srf || '—') + ' | ' + note);
+        return;
+      }
+
       // Jika laporan kumulatif (Nomor SRF + Reporter + Requestor + Lokasi sama)
       const cumulativeMatches = matches.filter(r => window.isCumulativeContinuation(r, report));
       if (cumulativeMatches.length) {
@@ -2863,24 +2881,6 @@ render();
         changedRecords.set(report.id, report);
         addedCount++;
         continuedCount++;
-        return;
-      }
-
-      // Jangan pernah mengubah kartu lama milik reporter lain bila statusnya bukan Continue.
-      // Pisahkan hanya laporan konflik ini; laporan lain dalam batch tetap dilanjutkan.
-      const blockedCrossReporter = findBlockedCrossReporterMatches(matches, reporter);
-      if (blockedCrossReporter.length) {
-        const completedSource = blockedCrossReporter.find(isSrfCompleted);
-        const note = completedSource
-          ? completedConflictDescription(completedSource)
-          : 'Nomor SRF sama; SRF milik reporter lain tidak dapat digabung karena status sebelumnya bukan Continue.';
-        appendConflictNote(report, note);
-        report.conflictResolved = false;
-        records.push(report);
-        changedRecords.set(report.id, report);
-        addedCount++;
-        separateCount++;
-        autoSeparated.push('SRF ' + (report.srf || '—') + ' | ' + note);
         return;
       }
 
