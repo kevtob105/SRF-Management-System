@@ -490,6 +490,58 @@ body.auth-locked > main {
 @media(max-width:420px){.srf-performance-board{padding:10px}.srf-perf-kpis{grid-template-columns:1fr 1fr}.srf-perf-kpi:last-child{grid-column:1/-1}.srf-perf-head{display:grid}.srf-perf-controls{justify-content:flex-start}.srf-perf-personal-count strong{font-size:30px}}
 
 
+
+/* SRF Racing page — standalone daily leaderboard */
+.race-hero{position:relative;overflow:hidden;padding:clamp(18px,3vw,30px);border-radius:20px;background:radial-gradient(circle at 85% 15%,#24647a 0%,transparent 32%),linear-gradient(125deg,#071b2b,#123c52 58%,#0c6c68);color:#fff;box-shadow:0 18px 42px #0a26352b;margin-bottom:17px}
+.race-hero:after{content:"";position:absolute;width:380px;height:380px;border:1px solid #ffffff12;border-radius:50%;right:-130px;bottom:-230px;box-shadow:0 0 0 28px #ffffff08,0 0 0 58px #ffffff06;pointer-events:none}
+.race-hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;position:relative;z-index:1}
+.race-kicker{font-size:9px;letter-spacing:2px;font-weight:900;color:#83d8cd}
+.race-title{font-size:clamp(24px,4vw,38px);line-height:1.04;font-weight:950;letter-spacing:1.2px;margin-top:5px}
+.race-subtitle{font-size:11px;color:#c5d8e0;margin-top:7px}.race-subtitle span{padding:0 5px;color:#8be0d3}
+.race-live-state{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #ffffff35;border-radius:999px;background:#ffffff14;font-size:9px;font-weight:950;letter-spacing:.8px;white-space:nowrap}
+.race-live-dot{width:8px;height:8px;background:#ffca58;border-radius:50%;box-shadow:0 0 0 4px #ffca5825}
+.race-live-state.live .race-live-dot{background:#52efb0;box-shadow:0 0 0 4px #52efb025;animation:racePulse 1.4s infinite}
+.race-live-state.finished .race-live-dot{background:#b7c7d0;box-shadow:0 0 0 4px #b7c7d025}
+@keyframes racePulse{50%{box-shadow:0 0 0 8px #52efb010}}
+.race-main-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr);gap:18px;margin-top:25px;position:relative;z-index:1}
+.race-leader-panel{padding:19px;border:1px solid #ffffff26;border-radius:15px;background:linear-gradient(120deg,#ffffff13,#ffffff08);min-height:190px;position:relative;overflow:hidden}
+.race-label{font-size:9px;letter-spacing:1.3px;color:#b8d7df;font-weight:900}
+.race-leader-car{font-size:48px;line-height:1.2;margin-top:8px;filter:drop-shadow(0 8px 7px #00131c65);animation:raceCarIdle 1.5s ease-in-out infinite alternate}
+@keyframes raceCarIdle{to{transform:translateX(9px)}}
+.race-leader-name{font-size:clamp(20px,3vw,28px);font-weight:950;letter-spacing:.2px;margin-top:2px}
+.race-leader-score{display:flex;align-items:baseline;gap:8px;margin-top:5px}.race-leader-score strong{font-size:34px;line-height:1;font-weight:950;font-variant-numeric:tabular-nums;color:#8ff0d6}.race-leader-score span{font-size:10px;color:#d0e3e8}
+.race-leader-note{font-size:10px;color:#bdd6df;margin-top:8px}
+.race-clock-panel{padding:19px;border-radius:15px;border:1px solid #ffffff20;background:#06172465;display:flex;flex-direction:column;justify-content:center}
+.race-clock{font-size:clamp(28px,4vw,42px);line-height:1.2;font-weight:950;font-variant-numeric:tabular-nums;letter-spacing:1.2px;margin-top:7px;color:#fff}
+.race-clock-foot{font-size:10px;color:#bbd1da;margin-top:5px}
+.race-total{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff28;margin-top:17px;padding-top:12px;color:#c3d8df;font-size:10px}
+.race-total strong{font-size:22px;color:#8ff0d6;font-variant-numeric:tabular-nums}
+.race-refresh-note{font-size:9px;color:#9fbac5;margin-top:8px;display:flex;align-items:center;gap:7px}
+.race-refresh-spinner{width:7px;height:7px;border:1px solid #86dacf;border-top-color:transparent;border-radius:50%;animation:raceSpin 1s linear infinite}
+@keyframes raceSpin{to{transform:rotate(360deg)}}
+.race-track-finish{display:flex;align-items:center;gap:9px;margin-top:18px;position:relative;z-index:1;font-size:8px;letter-spacing:1px;font-weight:900;color:#bdd4dd}
+.race-track-finish i{height:5px;flex:1;border-radius:99px;background:repeating-linear-gradient(90deg,#f5f8f8 0 9px,#162e3c 9px 18px);opacity:.75}
+.race-track-finish b{font-size:10px;color:#fff}
+.race-standings-panel{padding:19px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-bottom:16px}
+.race-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.race-section-head h2{font-size:15px;margin:0;color:#18364a}.race-section-head p{font-size:10px;color:var(--muted);margin:3px 0 0}
+.race-rules-chip{font-size:9px;font-weight:900;color:#14766e;background:#e8f6f4;border:1px solid #cbe9e4;padding:6px 9px;border-radius:99px}
+.race-standings{display:grid;gap:9px}
+.race-standing-row{display:grid;grid-template-columns:35px minmax(110px,165px) minmax(100px,1fr) 55px;align-items:center;gap:10px;padding:10px;border:1px solid #e5edf0;border-radius:12px;background:linear-gradient(90deg,#fff,#f8fbfc)}
+.race-standing-row.leader{border-color:#a9ded3;background:linear-gradient(90deg,#effbf7,#fff);box-shadow:inset 3px 0 #16a487}
+.race-standing-rank{font-size:13px;font-weight:950;text-align:center;color:#637784}
+.race-standing-name{min-width:0}.race-standing-name strong{display:block;font-size:11px;color:#1e3b4e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.race-standing-name small{font-size:8px;color:#7c8c96}
+.race-standing-track{position:relative;height:27px;border-radius:7px;background:repeating-linear-gradient(90deg,#f1f5f6 0 29px,#e1e9ec 29px 30px);border-bottom:2px solid #d6e0e4;overflow:hidden}
+.race-standing-track:after{content:"";position:absolute;top:0;bottom:0;right:6px;width:3px;background:repeating-linear-gradient(0deg,#162c3c 0 4px,#fff 4px 8px);opacity:.65}
+.race-standing-car{position:absolute;left:0;top:0;height:25px;display:flex;align-items:center;font-size:23px;filter:drop-shadow(0 2px 2px #0002);transition:left .8s cubic-bezier(.2,.8,.2,1);white-space:nowrap}
+.race-standing-score{text-align:right;font-size:16px;font-weight:950;color:#173d50;font-variant-numeric:tabular-nums}.race-standing-score small{display:block;font-size:8px;font-weight:700;color:#7a8b96}
+.race-empty{padding:30px 12px;text-align:center;color:#7c8c96;font-size:11px;border:1px dashed #d6e0e4;border-radius:12px}
+.race-legend{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;color:#778995;font-size:9px}
+.race-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.race-info-card{display:flex;gap:11px;align-items:flex-start;padding:15px;border:1px solid var(--line);border-radius:13px;background:#fff}
+.race-info-icon{font-size:22px}.race-info-card strong{font-size:10px;color:#29495a}.race-info-card p{font-size:9px;line-height:1.55;color:#798995;margin:4px 0 0}
+@media(max-width:720px){.race-main-grid{grid-template-columns:1fr}.race-info-grid{grid-template-columns:1fr}.race-standing-row{grid-template-columns:28px minmax(86px,120px) minmax(80px,1fr) 45px;gap:7px;padding:8px}.race-standing-name strong{font-size:9px}.race-standing-score{font-size:14px}.race-standings-panel{padding:12px}.race-hero{padding:16px}.race-track-finish{margin-top:13px}}
+
 </style>
 </head>
 <body>
@@ -565,6 +617,7 @@ body.auth-locked > main {
   <nav class="app-nav" aria-label="Navigasi utama">
     <a href="#input" data-view-link="input" aria-current="page"><span>＋</span> Paste Laporan SRF</a>
     <a href="#dashboard" data-view-link="dashboard"><span>▦</span> Dashboard</a>
+    <a href="#race" data-view-link="race"><span>🏁</span> SRF Racing</a>
     <span class="sync-badge" id="syncBadge">⏳ Menghubungkan ke database...</span>
   </nav>
 </header>
@@ -698,7 +751,50 @@ body.auth-locked > main {
     <div class="table-wrap"><div class="record-list" id="recordList"></div><div class="empty" id="emptyState" hidden>Belum ada data yang cocok. Paste laporan SRF di atas untuk mulai mengisi spreadsheet.</div></div>
   </section>
   </div>
-    <div class="footer">SRF Management Workspace · Versi 1.27 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
+  <div class="page-view" id="raceView" hidden>
+    <div class="view-intro">
+      <div><h1>🏁 SRF Input Grand Prix</h1><p>Balapan input harian Tim SRF. Siapa yang mencatat SRF unik paling banyak menjadi juara hari ini.</p></div>
+      <a class="view-link" href="#dashboard">▦ Kembali ke Dashboard</a>
+    </div>
+    <section class="race-hero" aria-live="polite">
+      <div class="race-hero-top">
+        <div><div class="race-kicker">DAILY INPUT RACE · WAKTU JAKARTA</div><div class="race-title">SRF GRAND PRIX</div><div class="race-subtitle">Start 07.30 WIB <span>·</span> Finish 17.00 WIB</div></div>
+        <div class="race-live-state" id="raceStatePill"><span class="race-live-dot"></span> MENUNGGU START</div>
+      </div>
+      <div class="race-main-grid">
+        <div class="race-leader-panel">
+          <div class="race-label">PEMIMPIN SEMENTARA</div>
+          <div class="race-leader-car" id="raceLeaderCar">🏎️</div>
+          <div class="race-leader-name" id="raceLeaderName">Belum ada pembalap</div>
+          <div class="race-leader-score"><strong id="raceLeaderScore">0</strong><span>SRF unik</span></div>
+          <div class="race-leader-note" id="raceLeaderNote">Persiapkan diri. Balapan segera dimulai.</div>
+        </div>
+        <div class="race-clock-panel">
+          <div class="race-label" id="raceClockLabel">COUNTDOWN MENUJU START</div>
+          <div class="race-clock" id="raceClock">--:--:--</div>
+          <div class="race-clock-foot" id="raceClockFoot">Balapan dimulai pukul 07.30 WIB</div>
+          <div class="race-total"><span>Total SRF unik tim</span><strong id="raceTeamTotal">0</strong></div>
+          <div class="race-refresh-note"><span class="race-refresh-spinner"></span> Posisi diperbarui otomatis setiap ±10 detik saat halaman ini terbuka.</div>
+        </div>
+      </div>
+      <div class="race-track-finish"><span>START</span><i></i><b>🏁 FINISH</b></div>
+    </section>
+
+    <section class="race-standings-panel">
+      <div class="race-section-head"><div><h2>Race Standings</h2><p id="raceDateLabel">Hasil balapan hari ini</p></div><span class="race-rules-chip">1 SRF unik = 1 poin / operator</span></div>
+      <div id="raceStandings" class="race-standings">
+        <div class="race-empty">Belum ada aktivitas checklist pada race hari ini.</div>
+      </div>
+      <div class="race-legend"><span>🏎️ Posisi mobil menunjukkan skor relatif terhadap pemimpin.</span><span>Estimasi + Aktual pada SRF yang sama tidak menggandakan poin operator yang sama.</span></div>
+    </section>
+
+    <section class="race-info-grid">
+      <div class="race-info-card"><span class="race-info-icon">⏱️</span><div><strong>07.30–17.00 WIB</strong><p>Skor dihitung hanya untuk checklist yang dicentang selama waktu race hari ini.</p></div></div>
+      <div class="race-info-card"><span class="race-info-icon">📡</span><div><strong>Live leaderboard</strong><p>Semua peserta melihat peringkat yang sama dari data Google Sheets setelah sinkronisasi.</p></div></div>
+      <div class="race-info-card"><span class="race-info-icon">🏆</span><div><strong>Juara harian</strong><p>Pada pukul 17.00 WIB skor dibekukan. Hasil akhir tetap dapat dilihat setelah race selesai.</p></div></div>
+    </section>
+  </div>
+    <div class="footer">SRF Management Workspace · Versi 1.28 · Halaman input dan dashboard terpisah · Navigasi dua arah · Flexible multi-format parser · Multi-filter analitik · Penyimpanan lokal pada browser</div>
 </main>
 <script>
 // ===== Render pipeline =====
@@ -2068,21 +2164,26 @@ document.getElementById('recordList').addEventListener('click',async e=>{const m
 
 // Separate navigation views while keeping both screens connected to the same local data.
 function setActiveView(view, scrollTop=false){
- const active=view==='dashboard'?'dashboard':'input';
+ const active=['dashboard','race'].includes(view)?view:'input';
  document.getElementById('dashboardView').hidden=active!=='dashboard';
  document.getElementById('inputView').hidden=active!=='input';
+ document.getElementById('raceView').hidden=active!=='race';
  document.querySelectorAll('[data-view-link]').forEach(link=>{
   const selected=link.dataset.viewLink===active;
   link.classList.toggle('active',selected);
   if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
  });
  if(active==='dashboard')renderDashboard();
+ if(active==='race'&&typeof window.renderSrfRaceBoard==='function')window.renderSrfRaceBoard();
  if(scrollTop)window.scrollTo({top:0,behavior:'auto'});
 }
-function syncViewFromHash(){setActiveView(location.hash==='#dashboard'?'dashboard':'input');}
+function syncViewFromHash(){
+ const hash=location.hash;
+ setActiveView(hash==='#dashboard'?'dashboard':hash==='#race'?'race':'input');
+}
 window.addEventListener('hashchange',syncViewFromHash);
 document.querySelectorAll('[data-view-link]').forEach(link=>link.addEventListener('click',()=>{
- const target=link.dataset.viewLink==='dashboard'?'#dashboard':'#input';
+ const target='#'+link.dataset.viewLink;
  if(location.hash===target){setActiveView(link.dataset.viewLink,true);}
 }));
 let isSyncing = false;
@@ -4890,5 +4991,127 @@ render();
 })();
 </script>
 
+<script>
+(function(){
+  const RACE_START_MINUTES = 7 * 60 + 30;
+  const RACE_END_MINUTES = 17 * 60;
+  const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+  const numberFmt = value => new Intl.NumberFormat('id-ID').format(value || 0);
+
+  function wibParts(date) {
+    const parts = new Intl.DateTimeFormat('en-CA',{
+      timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',
+      hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+    }).formatToParts(date);
+    const out = {};
+    parts.forEach(part => { if(part.type!=='literal') out[part.type]=Number(part.value); });
+    return out;
+  }
+  function wibISO(parts) {
+    return parts.year+'-'+String(parts.month).padStart(2,'0')+'-'+String(parts.day).padStart(2,'0');
+  }
+  function wibEpoch(parts, minutesFromMidnight) {
+    const hour=Math.floor(minutesFromMidnight/60), minute=minutesFromMidnight%60;
+    return Date.UTC(parts.year,parts.month-1,parts.day,hour,minute,0)-WIB_OFFSET_MS;
+  }
+  function raceClock(ms) {
+    const total=Math.max(0,Math.floor(ms/1000));
+    const h=Math.floor(total/3600),m=Math.floor((total%3600)/60),sec=total%60;
+    return [h,m,sec].map(v=>String(v).padStart(2,'0')).join(':');
+  }
+  function scoreRace(now) {
+    const parts=wibParts(now),day=wibISO(parts);
+    const startAt=wibEpoch(parts,RACE_START_MINUTES);
+    const endAt=wibEpoch(parts,RACE_END_MINUTES);
+    const current=now.getTime();
+    const state=current<startAt?'waiting':current<endAt?'live':'finished';
+    const cutoff=Math.min(current,endAt);
+    const stats=new Map();
+    const all=Array.isArray(records)?records:[];
+    function action(record,stage){
+      const doneKey=stage+'Done',byKey=stage+'By',tsKey=stage+'Timestamp';
+      if(!record[doneKey]||!record[byKey]||(stage==='estimasi'&&record.estimasiInherited))return;
+      const operator=String(record[byKey]||'').trim().toUpperCase();
+      const ts=Number(record[tsKey]);
+      if(!operator||operator==='UNKNOWN'||!Number.isFinite(ts)||ts<startAt||ts>cutoff)return;
+      const key=typeof srfKey==='function'?srfKey(record.srf):String(record.srf||'').trim().toLowerCase();
+      if(!key)return;
+      if(!stats.has(operator))stats.set(operator,{name:operator,srfs:new Set(),estimasi:new Set(),aktual:new Set(),lastAt:0});
+      const row=stats.get(operator);row.srfs.add(key);row[stage].add(key);row.lastAt=Math.max(row.lastAt,ts);
+    }
+    all.forEach(record=>{action(record,'estimasi');action(record,'aktual');});
+    const ranking=[...stats.values()].map(row=>({
+      name:row.name,count:row.srfs.size,estimasi:row.estimasi.size,aktual:row.aktual.size,lastAt:row.lastAt
+    })).sort((a,b)=>b.count-a.count || b.lastAt-a.lastAt || a.name.localeCompare(b.name,'id-ID'));
+    return {day,state,startAt,endAt,ranking,total:ranking.reduce((sum,row)=>sum+row.count,0),now:current};
+  }
+  function renderRace() {
+    const root=document.getElementById('raceView');
+    if(!root||root.hidden)return;
+    const result=scoreRace(new Date());
+    const {day,state,ranking,total,startAt,endAt,now}=result;
+    const pill=document.getElementById('raceStatePill');
+    const names={waiting:'MENUNGGU START',live:'RACE SEDANG BERLANGSUNG',finished:'RACE SELESAI'};
+    pill.className='race-live-state '+(state==='live'?'live':state==='finished'?'finished':'');
+    pill.innerHTML='<span class="race-live-dot"></span> '+names[state];
+    document.getElementById('raceDateLabel').textContent='Peringkat harian · '+new Date(startAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    const clockLabel=document.getElementById('raceClockLabel');
+    const clock=document.getElementById('raceClock');
+    const clockFoot=document.getElementById('raceClockFoot');
+    if(state==='waiting'){
+      clockLabel.textContent='COUNTDOWN MENUJU START';
+      clock.textContent=raceClock(startAt-now);
+      clockFoot.textContent='Start pukul 07.30 WIB · papan menunggu bendera hijau.';
+    }else if(state==='live'){
+      clockLabel.textContent='WAKTU TERSISA';
+      clock.textContent=raceClock(endAt-now);
+      clockFoot.textContent='Finish pukul 17.00 WIB · posisi dihitung live.';
+    }else{
+      clockLabel.textContent='WAKTU RACE BERAKHIR';
+      clock.textContent='17:00:00';
+      clockFoot.textContent='Skor hari ini sudah dibekukan. Sampai jumpa di race berikutnya!';
+    }
+    document.getElementById('raceTeamTotal').textContent=numberFmt(total);
+    const leader=ranking[0];
+    const tied=leader?ranking.filter(row=>row.count===leader.count):[];
+    document.getElementById('raceLeaderCar').textContent=state==='waiting'?'🏎️':state==='finished'?'🏆':'🏎️';
+    document.getElementById('raceLeaderName').textContent=!leader?'Belum ada pembalap':tied.length>1?tied.map(row=>row.name).join(' · '):leader.name;
+    document.getElementById('raceLeaderScore').textContent=numberFmt(leader?leader.count:0);
+    document.getElementById('raceLeaderNote').textContent=!leader
+      ?(state==='waiting'?'Persiapkan diri. Balapan segera dimulai.':'Belum ada SRF yang dicentang pada race hari ini.')
+      :state==='finished'?'Juara akhir hari ini berdasarkan SRF unik yang tercatat.'
+      :tied.length>1?'Posisi teratas sedang imbang. Input berikutnya dapat mengubah pemimpin race.'
+      :'Sedang memimpin race hari ini. Kejarannya masih terbuka!';
+    const board=document.getElementById('raceStandings');
+    if(!ranking.length){
+      board.innerHTML='<div class="race-empty">'+(state==='waiting'?'Belum ada pembalap yang tercatat untuk hari ini.':'Belum ada checklist yang dicentang pada jam race hari ini. Aksi sebelum pukul 07.30 tidak masuk skor.')+'</div>';
+    }else{
+      const max= Math.max(1,ranking[0].count);
+      board.innerHTML=ranking.map((row,index)=>{
+        const left=row.count?Math.max(2,Math.min(88,row.count/max*88)):2;
+        const leaderClass=index===0?' leader':'';
+        const rank=index===0?'🥇':index===1?'🥈':index===2?'🥉':'#'+(index+1);
+        const gap=index===0?'PEMIMPIN':(ranking[0].count-row.count)+' SRF DI BELAKANG';
+        return '<div class="race-standing-row'+leaderClass+'">'+
+          '<div class="race-standing-rank">'+rank+'</div>'+
+          '<div class="race-standing-name"><strong>'+esc(row.name)+'</strong><small>'+gap+' · E '+numberFmt(row.estimasi)+' / A '+numberFmt(row.aktual)+'</small></div>'+
+          '<div class="race-standing-track"><span class="race-standing-car" style="left:'+left+'%">🏎️</span></div>'+
+          '<div class="race-standing-score">'+numberFmt(row.count)+'<small>SRF</small></div>'+
+        '</div>';
+      }).join('');
+    }
+    // A live page also polls the existing version endpoint for changes from other users.
+  }
+  window.renderSrfRaceBoard=renderRace;
+  window.addEventListener('hashchange',()=>{if(location.hash==='#race')renderRace();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash==='#race')renderRace();});
+  setInterval(()=>{
+    if(location.hash!=='#race'||document.hidden)return;
+    renderRace();
+    if(typeof checkCloudUpdates==='function')checkCloudUpdates();
+  },10000);
+  renderRace();
+})();
+</script>
 </body>
 </html>
