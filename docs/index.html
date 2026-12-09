@@ -2825,10 +2825,17 @@ render();
       // Jika laporan kumulatif (Nomor SRF + Reporter + Requestor + Lokasi sama)
       const cumulativeMatches = matches.filter(r => window.isCumulativeContinuation(r, report));
       if (cumulativeMatches.length) {
-        const priorEstDone = cumulativeMatches.some(r => !!r.estimasiDone);
-        if (priorEstDone) {
-          report.estimasiDone = true;
-          report.estimasiInherited = true;
+        const priorEstimasi = cumulativeMatches
+          .filter(r => !!r.estimasiDone)
+          .map(r => resolveOriginalEstimasiRecord(r, records))
+          .filter(Boolean)
+          .sort((a,b) => {
+            const ta=Number(a.estimasiTimestamp)||0, tb=Number(b.estimasiTimestamp)||0;
+            if (ta && tb && ta!==tb) return ta-tb;
+            return String(reportDateValues(a)[0]||'').localeCompare(String(reportDateValues(b)[0]||''));
+          })[0] || null;
+        if (priorEstimasi) {
+          inheritEstimasiFromSource(report, priorEstimasi, records);
         }
         records.push(report);
         changedRecords.set(report.id, report);
