@@ -472,7 +472,9 @@ function inheritedEstimasiSource_(item, recordById) {
   const sameReporter = sourceOwners.some(function(name) { return incomingOwners.indexOf(name) !== -1; });
   const sourceLinks = Array.isArray(source.linkedContinuationIds) ? source.linkedContinuationIds : [];
   const incomingLinks = Array.isArray(item.linkedContinuationIds) ? item.linkedContinuationIds : [];
-  const explicitlyLinked = sourceLinks.indexOf(item.id) !== -1 && incomingLinks.indexOf(source.id) !== -1;
+  // Manual continuation writes both reciprocal links in one upsert batch.
+  // During row-by-row validation one side may not have been written yet.
+  const explicitlyLinked = sourceLinks.indexOf(item.id) !== -1 || incomingLinks.indexOf(source.id) !== -1;
   const sourceDates = (Array.isArray(source.reportDates) && source.reportDates.length ? source.reportDates : [source.reportDate])
     .map(function(value) { return String(value || '').trim(); }).filter(Boolean);
   const incomingDates = (Array.isArray(item.reportDates) && item.reportDates.length ? item.reportDates : [item.reportDate])
@@ -480,7 +482,7 @@ function inheritedEstimasiSource_(item, recordById) {
   const hasDifferentReportDate = sourceDates.length > 0 && incomingDates.length > 0 &&
     !sourceDates.some(function(value) { return incomingDates.indexOf(value) !== -1; });
   const crossReporterContinue = /^continue\b/i.test(String(source.status || '').trim()) && hasDifferentReportDate;
-  const stableFields = ['supervisor', 'foreman', 'inspector', 'tagNumber', 'classification', 'design', 'scope'];
+  const stableFields = ['tagNumber', 'classification', 'design', 'scope'];
   const stableMismatch = stableFields.some(function(field) {
     const left = checklistIdentityKey_(source[field]);
     const right = checklistIdentityKey_(item[field]);
