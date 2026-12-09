@@ -470,14 +470,18 @@ function inheritedEstimasiSource_(item, recordById) {
   const sourceOwners = recordOwners_(source);
   const incomingOwners = recordOwners_(item);
   const sameReporter = sourceOwners.some(function(name) { return incomingOwners.indexOf(name) !== -1; });
-  const stableFields = ['supervisor', 'foreman', 'inspector'];
+  const sourceLinks = Array.isArray(source.linkedContinuationIds) ? source.linkedContinuationIds : [];
+  const incomingLinks = Array.isArray(item.linkedContinuationIds) ? item.linkedContinuationIds : [];
+  const explicitlyLinked = sourceLinks.indexOf(item.id) !== -1 && incomingLinks.indexOf(source.id) !== -1;
+  const crossReporterContinue = /^continue\b/i.test(String(source.status || '').trim());
+  const stableFields = ['supervisor', 'foreman', 'inspector', 'tagNumber', 'classification', 'design', 'scope'];
   const stableMismatch = stableFields.some(function(field) {
     const left = checklistIdentityKey_(source[field]);
     const right = checklistIdentityKey_(item[field]);
     return left && right && left !== right;
   });
 
-  if (!sameRequestor || !sameLocation || !sameReporter || stableMismatch) {
+  if (!sameRequestor || !sameLocation || (!sameReporter && !crossReporterContinue && !explicitlyLinked) || stableMismatch) {
     throw authError_('BAD_REQUEST', 'Laporan tidak memenuhi identitas lanjutan kumulatif untuk mewarisi checklist Estimasi.');
   }
   return source;
