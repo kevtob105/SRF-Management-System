@@ -2003,7 +2003,14 @@ async function exportXlsx(){
   finally{if(btn){btn.disabled=false;btn.innerHTML=label;}}
  }
  const wb=XLSX.utils.book_new();const data=portraitRows();const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[{wch:38},{wch:48}];ws['!merges']=[];data.forEach((row,i)=>{if(row[0].startsWith('LAPORAN SRF '))ws['!merges'].push({s:{r:i,c:0},e:{r:i,c:1}})});XLSX.utils.book_append_sheet(wb,ws,'SRF Data');
- const crew=XLSX.utils.aoa_to_sheet(crewRows());crew['!cols']=[{wch:16},{wch:22},{wch:24},{wch:28},{wch:25},{wch:24},{wch:18}];XLSX.utils.book_append_sheet(wb,crew,'Crew Detail');
+ const crewData=crewRows();
+ const crew=XLSX.utils.aoa_to_sheet(crewData);
+ crew['!cols']=[{wch:16},{wch:22},{wch:24},{wch:28},{wch:25},{wch:24},{wch:18}];
+ // Enable Excel AutoFilter on the complete Crew Detail table.
+ // This exposes filter dropdowns for Tanggal Report, Reporter / Input By,
+ // Lokasi, and Nama Crew (and keeps the other detail columns filterable too).
+ crew['!autofilter']={ref:'A1:G'+Math.max(1,crewData.length)};
+ XLSX.utils.book_append_sheet(wb,crew,'Crew Detail');
  XLSX.writeFile(wb,'SRF_Data.xlsx');
 }
 const reporterInput=document.getElementById('reporterInput');try{reporterInput.value=localStorage.getItem(REPORTER_KEY)||'';}catch(e){}
