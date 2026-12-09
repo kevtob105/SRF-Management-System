@@ -2008,7 +2008,7 @@ async function addParsed(){
    matches.forEach(existing=>{
     const owners=reporterNames(existing).map(x=>x.trim().toUpperCase());
     const isOwn=owners.includes(String(reporter).trim().toUpperCase());
-    const canWarnExisting=isOwn||/^continue\\b/i.test(String(existing.status||'').trim());
+    const canWarnExisting=isOwn||/^continue\b/i.test(String(existing.status||'').trim());
     if(canWarnExisting){
      appendConflictNote(existing,'Nomor SRF sama; laporan reporter lain dipisahkan.');
      changedRecords.set(existing.id,existing);
@@ -2453,6 +2453,55 @@ function isCumulativeContinuation(existing, incoming) {
   return !hasMismatch;
 }
 
+// Cari sumber Estimasi manual yang paling awal. Kartu lanjutan mengikuti audit sumber,
+ // bukan mencatat ulang tindakan sebagai input oleh reporter yang mengunggah hari ini.
+function resolveOriginalEstimasiRecord(record, recordList) {
+  if (!record || !record.estimasiDone) return null;
+  const all = Array.isArray(recordList) ? recordList : [];
+  let current = record;
+  const seen = new Set();
+  while (current && current.estimasiInherited === true && current.estimasiSourceId) {
+    if (seen.has(current.id)) return null;
+    seen.add(current.id);
+    current = all.find(item => item.id === current.estimasiSourceId) || null;
+  }
+  if (current && current.estimasiDone && current.estimasiInherited !== true) return current;
+
+  // Backward compatibility for older inherited cards without estimasiSourceId.
+  const candidates = all.filter(item =>
+    item.estimasiDone &&
+    item.estimasiInherited !== true &&
+    srfKey(item.srf) === srfKey(record.srf) &&
+    identityText(item.requestor) === identityText(record.requestor) &&
+    identityText(item.location) === identityText(record.location) &&
+    (
+      reporterNames(item).some(name => reporterNames(record).some(other => identityText(name) === identityText(other))) ||
+      /^continue\b/i.test(String(item.status || '').trim())
+    )
+  );
+  candidates.sort((a,b) => {
+    const ta=Number(a.estimasiTimestamp)||0, tb=Number(b.estimasiTimestamp)||0;
+    if (ta && tb && ta!==tb) return ta-tb;
+    return String(reportDateValues(a)[0]||'').localeCompare(String(reportDateValues(b)[0]||''));
+  });
+  return candidates[0] || null;
+}
+
+function inheritEstimasiFromSource(target, donor, recordList) {
+  const source = resolveOriginalEstimasiRecord(donor, recordList);
+  if (!source || !source.estimasiDone) return false;
+  target.estimasiDone = true;
+  target.estimasiInherited = true;
+  target.estimasiSourceId = source.id;
+  if (source.estimasiBy) target.estimasiBy = source.estimasiBy;
+  else delete target.estimasiBy;
+  if (source.estimasiAt) target.estimasiAt = source.estimasiAt;
+  else delete target.estimasiAt;
+  if (source.estimasiTimestamp) target.estimasiTimestamp = Number(source.estimasiTimestamp);
+  else delete target.estimasiTimestamp;
+  return true;
+}
+
 // 1. Override addParsed: simpan langsung kartu kumulatif tanpa konfirmasi merge & tanpa konflik, serta inherit Estimasi
 addParsed = async function() {
   const text = document.getElementById('pasteArea').value;
@@ -2496,10 +2545,17 @@ addParsed = async function() {
     // Cek kasus laporan kumulatif (Nomor SRF sama + Reporter sama + Requestor sama + Lokasi sama)
     const cumulativeMatches = matches.filter(r => isCumulativeContinuation(r, report));
     if (cumulativeMatches.length) {
-      const priorEstDone = cumulativeMatches.some(r => !!r.estimasiDone);
-      if (priorEstDone) {
-        report.estimasiDone = true;
-        report.estimasiInherited = true;
+      const priorEstimasi = cumulativeMatches
+        .filter(r => !!r.estimasiDone)
+        .map(r => resolveOriginalEstimasiRecord(r, records))
+        .filter(Boolean)
+        .sort((a,b) => {
+          const ta=Number(a.estimasiTimestamp)||0, tb=Number(b.estimasiTimestamp)||0;
+          if (ta && tb && ta!==tb) return ta-tb;
+          return String(reportDateValues(a)[0]||'').localeCompare(String(reportDateValues(b)[0]||''));
+        })[0] || null;
+      if (priorEstimasi) {
+        inheritEstimasiFromSource(report, priorEstimasi, records);
       }
       records.push(report);
       changedRecords.set(report.id, report);
@@ -2769,10 +2825,17 @@ render();
       // Jika laporan kumulatif (Nomor SRF + Reporter + Requestor + Lokasi sama)
       const cumulativeMatches = matches.filter(r => window.isCumulativeContinuation(r, report));
       if (cumulativeMatches.length) {
-        const priorEstDone = cumulativeMatches.some(r => !!r.estimasiDone);
-        if (priorEstDone) {
-          report.estimasiDone = true;
-          report.estimasiInherited = true;
+        const priorEstimasi = cumulativeMatches
+          .filter(r => !!r.estimasiDone)
+          .map(r => resolveOriginalEstimasiRecord(r, records))
+          .filter(Boolean)
+          .sort((a,b) => {
+            const ta=Number(a.estimasiTimestamp)||0, tb=Number(b.estimasiTimestamp)||0;
+            if (ta && tb && ta!==tb) return ta-tb;
+            return String(reportDateValues(a)[0]||'').localeCompare(String(reportDateValues(b)[0]||''));
+          })[0] || null;
+        if (priorEstimasi) {
+          inheritEstimasiFromSource(report, priorEstimasi, records);
         }
         records.push(report);
         changedRecords.set(report.id, report);
@@ -3508,13 +3571,11 @@ render();
     source.linkedContinuationIds = [...new Set([...(source.linkedContinuationIds || []), target.id])];
     target.linkedContinuationIds = [...new Set([...(target.linkedContinuationIds || []), source.id])];
 
-    // Selaraskan status Estimasi jika salah satu kartu sudah ditandai selesai Estimasi
+    // Selaraskan Estimasi dengan audit asli dari kartu pertama yang dicentang.
     if (source.estimasiDone && !target.estimasiDone) {
-      target.estimasiDone = true;
-      target.estimasiInherited = true;
+      inheritEstimasiFromSource(target, source, records);
     } else if (target.estimasiDone && !source.estimasiDone) {
-      source.estimasiDone = true;
-      source.estimasiInherited = true;
+      inheritEstimasiFromSource(source, target, records);
     }
 
     // Temukan seluruh kelompok kartu yang sudah ditautkan manual pada nomor SRF ini.
@@ -4173,7 +4234,10 @@ render();
     const sameReporter = incomingReporters.some(rep => existingReporters.includes(rep));
 
     if (sameReporter) return true;
-    return hasDifferentReportDate(existing, incoming);
+    // Reporter berbeda dapat mengunggah lanjutan kumulatif jika kartu sebelumnya
+    // masih berstatus Continue dan tanggal report memang berbeda.
+    return /^continue\b/i.test(String(existing.status || '').trim()) &&
+      hasDifferentReportDate(existing, incoming);
   };
 
   // 4. Kecualikan JL MARINE dari deteksi duplikat & banner konflik
@@ -4803,8 +4867,8 @@ render();
 
       if (result && Array.isArray(records)) {
         const protectedFields = [
-          'estimasiDone','estimasiBy','estimasiAt','estimasiInherited',
-          'aktualDone','aktualBy','aktualAt','checklistUpdatedAt'
+          'estimasiDone','estimasiBy','estimasiAt','estimasiInherited','estimasiSourceId','estimasiTimestamp',
+          'aktualDone','aktualBy','aktualAt','aktualTimestamp','checklistUpdatedAt'
         ];
         let restored = false;
 

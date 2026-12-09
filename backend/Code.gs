@@ -441,7 +441,62 @@ function serverDateJakarta_() {
   return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
 }
 
-function enforceChecklistAudit_(item, oldRecord, session) {
+function checklistIdentityKey_(value) {
+  return String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function checklistSrfKey_(value) {
+  const matches = String(value || '').match(/\d+/g);
+  return matches ? matches[matches.length - 1] : checklistIdentityKey_(value).replace(/\s+/g, '');
+}
+
+// Resolve and validate the original manually completed Estimasi record.
+// The source must be stored server-side; client-supplied audit names/timestamps are never trusted.
+function inheritedEstimasiSource_(item, recordById) {
+  const sourceId = String(item && item.estimasiSourceId || '').trim();
+  const source = sourceId && recordById ? recordById[sourceId] : null;
+  if (!source || !source.estimasiDone || source.estimasiInherited === true) {
+    throw authError_('BAD_REQUEST', 'Sumber checklist Estimasi lanjutan tidak valid atau belum memiliki Estimasi.');
+  }
+
+  if (checklistSrfKey_(source.srf) !== checklistSrfKey_(item.srf)) {
+    throw authError_('BAD_REQUEST', 'Nomor SRF sumber Estimasi tidak sesuai dengan laporan lanjutan.');
+  }
+
+  const sameRequestor = checklistIdentityKey_(source.requestor) &&
+    checklistIdentityKey_(source.requestor) === checklistIdentityKey_(item.requestor);
+  const sameLocation = checklistIdentityKey_(source.location) &&
+    checklistIdentityKey_(source.location) === checklistIdentityKey_(item.location);
+  const sourceOwners = recordOwners_(source);
+  const incomingOwners = recordOwners_(item);
+  const sameReporter = sourceOwners.some(function(name) { return incomingOwners.indexOf(name) !== -1; });
+  const sourceLinks = Array.isArray(source.linkedContinuationIds) ? source.linkedContinuationIds : [];
+  const incomingLinks = Array.isArray(item.linkedContinuationIds) ? item.linkedContinuationIds : [];
+  // Manual continuation writes both reciprocal links in one upsert batch.
+  // During row-by-row validation one side may not have been written yet.
+  const explicitlyLinked = sourceLinks.indexOf(item.id) !== -1 || incomingLinks.indexOf(source.id) !== -1;
+  const sourceDates = (Array.isArray(source.reportDates) && source.reportDates.length ? source.reportDates : [source.reportDate])
+    .map(function(value) { return String(value || '').trim(); }).filter(Boolean);
+  const incomingDates = (Array.isArray(item.reportDates) && item.reportDates.length ? item.reportDates : [item.reportDate])
+    .map(function(value) { return String(value || '').trim(); }).filter(Boolean);
+  const hasDifferentReportDate = sourceDates.length > 0 && incomingDates.length > 0 &&
+    !sourceDates.some(function(value) { return incomingDates.indexOf(value) !== -1; });
+  const crossReporterContinue = /^continue\b/i.test(String(source.status || '').trim()) && hasDifferentReportDate;
+  const stableFields = ['tagNumber', 'classification', 'design', 'scope'];
+  const stableMismatch = stableFields.some(function(field) {
+    const left = checklistIdentityKey_(source[field]);
+    const right = checklistIdentityKey_(item[field]);
+    return left && right && left !== right;
+  });
+
+  if ((!sameRequestor || !sameLocation) && !explicitlyLinked ||
+      (!sameReporter && !crossReporterContinue && !explicitlyLinked) || stableMismatch) {
+    throw authError_('BAD_REQUEST', 'Laporan tidak memenuhi identitas lanjutan kumulatif untuk mewarisi checklist Estimasi.');
+  }
+  return source;
+}
+
+function enforceChecklistAudit_(item, oldRecord, session, recordById) {
   const prior = oldRecord || {};
   ['estimasi','aktual'].forEach(function(stage) {
     const doneKey = stage + 'Done';
@@ -455,6 +510,31 @@ function enforceChecklistAudit_(item, oldRecord, session) {
       delete item[byKey];
       delete item[atKey];
       delete item[timestampKey];
+      if (stage === 'estimasi') {
+        delete item.estimasiInherited;
+        delete item.estimasiSourceId;
+      }
+      return;
+    }
+
+    // Cumulative continuation inherits the original Estimasi audit, not today's uploader.
+    if (stage === 'estimasi' && item.estimasiInherited === true) {
+      // Keep legacy inherited records readable if they predate source-ID tracking.
+      if (oldRecord && beforeDone && oldRecord.estimasiInherited === true && !item.estimasiSourceId) {
+        if (prior[byKey]) item[byKey] = prior[byKey]; else delete item[byKey];
+        if (prior[atKey]) item[atKey] = prior[atKey]; else delete item[atKey];
+        if (prior[timestampKey]) item[timestampKey] = Number(prior[timestampKey]); else delete item[timestampKey];
+        return;
+      }
+      const source = inheritedEstimasiSource_(item, recordById || {});
+      if (source[byKey]) item[byKey] = source[byKey]; else delete item[byKey];
+      if (source[atKey]) item[atKey] = source[atKey]; else delete item[atKey];
+      if (source[timestampKey] && Number.isFinite(Number(source[timestampKey]))) {
+        item[timestampKey] = Number(source[timestampKey]);
+      } else {
+        delete item[timestampKey];
+      }
+      item.estimasiSourceId = source.id;
       return;
     }
 
@@ -494,7 +574,7 @@ function isChecklistOnlyUpdate_(oldRecord, newRecord) {
   const checklistKeys = new Set([
     'estimasiDone','aktualDone','estimasiBy','estimasiAt',
     'aktualBy','aktualAt','checklistUpdatedAt',
-    'estimasiTimestamp','aktualTimestamp'
+    'estimasiTimestamp','aktualTimestamp','estimasiInherited','estimasiSourceId'
   ]);
   const strip = function(value) {
     const copy = JSON.parse(JSON.stringify(value || {}));
@@ -709,6 +789,11 @@ function doPost(e) {
         const atKey = stage + 'At';
         const timestampKey = stage + 'Timestamp';
         updated[doneKey] = checked;
+        if (stage === 'estimasi') {
+          // A direct checkbox action is a new manual checklist event, not an inherited one.
+          delete updated.estimasiInherited;
+          delete updated.estimasiSourceId;
+        }
         if (checked) {
           updated[byKey] = session.username;
           updated[atKey] = serverDateJakarta_();
@@ -777,7 +862,10 @@ function doPost(e) {
           } else {
             assertCanWriteRecord_(session, oldRecord, item);
           }
-          enforceChecklistAudit_(item, oldRecord, session);
+          enforceChecklistAudit_(item, oldRecord, session, index.recordById);
+          // Make earlier records in the same batch available as authoritative sources
+          // to a later cumulative continuation in that same upload.
+          index.recordById[id] = JSON.parse(JSON.stringify(item));
         });
 
         const newRows = [];
