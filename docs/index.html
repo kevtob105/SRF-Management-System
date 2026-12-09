@@ -2782,6 +2782,28 @@ render();
   return !!sameReporter;
 };
 
+  function completedConflictDescription(record) {
+    const owners = reporterNames(record);
+    const reporter = String(record.statusCompletedBy || record.completedBy || owners[owners.length - 1] || record.reporter || 'Reporter sebelumnya').trim();
+    const rawDate = String(record.statusCompletedAt || record.completedAt || reportDateValues(record).slice(-1)[0] || record.reportDate || '').trim();
+    const date = /^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate) ? formatReportDate(rawDate) : (rawDate || 'tanggal tidak tercatat');
+    return "SRF ini sudah completed oleh '" + reporter + "' di '" + date + "'.";
+  }
+
+  function findBlockedCrossReporterMatches(matches, reporter) {
+    const current = identityText(reporter);
+    return (matches || []).filter(record => {
+      const owners = reporterNames(record).map(identityText).filter(Boolean);
+      const isForeign = !owners.includes(current);
+      const isContinue = /^continue\\b/i.test(String(record.status || '').trim());
+      return isForeign && !isContinue;
+    }).sort((a,b) => {
+      const dateA = String(a.statusCompletedAt || a.completedAt || reportDateValues(a).slice(-1)[0] || '');
+      const dateB = String(b.statusCompletedAt || b.completedAt || reportDateValues(b).slice(-1)[0] || '');
+      return dateB.localeCompare(dateA);
+    });
+  }
+
   // 2. Override addParsed agar laporan kumulatif disimpan tanpa konflik & mewarisi Estimasi
   window.addParsed = async function() {
     const text = document.getElementById('pasteArea').value;
@@ -2821,6 +2843,24 @@ render();
 
       const key = srfKey(report.srf);
       const matches = key ? records.filter(r => srfKey(r.srf) === key) : [];
+
+      // Jangan pernah mengubah kartu lama milik reporter lain bila statusnya bukan Continue.
+      // Pisahkan hanya laporan konflik ini; laporan lain dalam batch tetap dilanjutkan.
+      const blockedCrossReporter = findBlockedCrossReporterMatches(matches, reporter);
+      if (blockedCrossReporter.length) {
+        const completedSource = blockedCrossReporter.find(isSrfCompleted);
+        const note = completedSource
+          ? completedConflictDescription(completedSource)
+          : 'Nomor SRF sama; SRF milik reporter lain tidak dapat digabung karena status sebelumnya bukan Continue.';
+        appendConflictNote(report, note);
+        report.conflictResolved = false;
+        records.push(report);
+        changedRecords.set(report.id, report);
+        addedCount++;
+        separateCount++;
+        autoSeparated.push('SRF ' + (report.srf || '—') + ' | ' + note);
+        return;
+      }
 
       // Jika laporan kumulatif (Nomor SRF + Reporter + Requestor + Lokasi sama)
       const cumulativeMatches = matches.filter(r => window.isCumulativeContinuation(r, report));
