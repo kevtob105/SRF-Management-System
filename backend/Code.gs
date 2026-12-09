@@ -481,7 +481,8 @@ function inheritedEstimasiSource_(item, recordById) {
     return left && right && left !== right;
   });
 
-  if (!sameRequestor || (!sameLocation && !explicitlyLinked) || (!sameReporter && !crossReporterContinue && !explicitlyLinked) || stableMismatch) {
+  if ((!sameRequestor || !sameLocation) && !explicitlyLinked ||
+      (!sameReporter && !crossReporterContinue && !explicitlyLinked) || stableMismatch) {
     throw authError_('BAD_REQUEST', 'Laporan tidak memenuhi identitas lanjutan kumulatif untuk mewarisi checklist Estimasi.');
   }
   return source;
