@@ -442,12 +442,12 @@ function serverDateJakarta_() {
 }
 
 function checklistIdentityKey_(value) {
-  return String(value || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase();
+  return String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 function checklistSrfKey_(value) {
-  const matches = String(value || '').match(/\\d+/g);
-  return matches ? matches[matches.length - 1] : checklistIdentityKey_(value).replace(/\\s+/g, '');
+  const matches = String(value || '').match(/\d+/g);
+  return matches ? matches[matches.length - 1] : checklistIdentityKey_(value).replace(/\s+/g, '');
 }
 
 // Resolve and validate the original manually completed Estimasi record.
@@ -481,7 +481,7 @@ function inheritedEstimasiSource_(item, recordById) {
     return left && right && left !== right;
   });
 
-  if (!sameRequestor || !sameLocation || (!sameReporter && !crossReporterContinue && !explicitlyLinked) || stableMismatch) {
+  if (!sameRequestor || (!sameLocation && !explicitlyLinked) || (!sameReporter && !crossReporterContinue && !explicitlyLinked) || stableMismatch) {
     throw authError_('BAD_REQUEST', 'Laporan tidak memenuhi identitas lanjutan kumulatif untuk mewarisi checklist Estimasi.');
   }
   return source;
