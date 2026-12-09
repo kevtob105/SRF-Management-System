@@ -2008,7 +2008,7 @@ async function addParsed(){
    matches.forEach(existing=>{
     const owners=reporterNames(existing).map(x=>x.trim().toUpperCase());
     const isOwn=owners.includes(String(reporter).trim().toUpperCase());
-    const canWarnExisting=isOwn||/^continue\\b/i.test(String(existing.status||'').trim());
+    const canWarnExisting=isOwn||/^continue\b/i.test(String(existing.status||'').trim());
     if(canWarnExisting){
      appendConflictNote(existing,'Nomor SRF sama; laporan reporter lain dipisahkan.');
      changedRecords.set(existing.id,existing);
@@ -2476,7 +2476,7 @@ function resolveOriginalEstimasiRecord(record, recordList) {
     identityText(item.location) === identityText(record.location) &&
     (
       reporterNames(item).some(name => reporterNames(record).some(other => identityText(name) === identityText(other))) ||
-      /^continue\\b/i.test(String(item.status || '').trim())
+      /^continue\b/i.test(String(item.status || '').trim())
     )
   );
   candidates.sort((a,b) => {
@@ -4229,7 +4229,7 @@ render();
     if (sameReporter) return true;
     // Reporter berbeda dapat mengunggah lanjutan kumulatif jika kartu sebelumnya
     // masih berstatus Continue dan tanggal report memang berbeda.
-    return /^continue\\b/i.test(String(existing.status || '').trim()) &&
+    return /^continue\b/i.test(String(existing.status || '').trim()) &&
       hasDifferentReportDate(existing, incoming);
   };
 
