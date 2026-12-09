@@ -591,6 +591,44 @@ function isContinueStatus_(record) {
   return /^continue\b/i.test(status);
 }
 
+function isCompletedStatus_(record) {
+  const status = String(record && record.status || '').trim();
+  return /\bcomplete(?:d)?\b|selesai/i.test(status);
+}
+
+function latestReportDate_(record) {
+  const values = Array.isArray(record && record.reportDates) && record.reportDates.length
+    ? record.reportDates
+    : [record && record.reportDate];
+  const dates = values.map(function(value) { return String(value || '').trim(); })
+    .filter(function(value) { return /^\d{4}-\d{2}-\d{2}$/.test(value); });
+  return dates.length ? dates[dates.length - 1] : '';
+}
+
+function enforceCompletionAudit_(item, oldRecord, session) {
+  if (!isCompletedStatus_(item)) {
+    delete item.statusCompletedBy;
+    delete item.statusCompletedAt;
+    return;
+  }
+
+  // Preserve the first completion audit once a record has reached Completed.
+  if (isCompletedStatus_(oldRecord)) {
+    const oldOwners = recordOwners_(oldRecord);
+    item.statusCompletedBy = oldRecord.statusCompletedBy ||
+      oldOwners[oldOwners.length - 1] || oldRecord.reporter || session.username;
+    item.statusCompletedAt = oldRecord.statusCompletedAt ||
+      latestReportDate_(oldRecord) || serverDateJakarta_();
+    return;
+  }
+
+  // Newly completed reports use the reporter and report date supplied for this job,
+  // after reporter ownership has already been normalized by the backend.
+  const owners = recordOwners_(item);
+  item.statusCompletedBy = owners[owners.length - 1] || item.reporter || session.username;
+  item.statusCompletedAt = latestReportDate_(item) || serverDateJakarta_();
+}
+
 function assertCanWriteRecord_(session, oldRecord, newRecord) {
   if (isAdmin_(session)) return;
 
@@ -863,6 +901,7 @@ function doPost(e) {
             assertCanWriteRecord_(session, oldRecord, item);
           }
           enforceChecklistAudit_(item, oldRecord, session, index.recordById);
+          enforceCompletionAudit_(item, oldRecord, session);
           // Make earlier records in the same batch available as authoritative sources
           // to a later cumulative continuation in that same upload.
           index.recordById[id] = JSON.parse(JSON.stringify(item));
