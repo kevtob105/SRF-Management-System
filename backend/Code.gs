@@ -473,7 +473,13 @@ function inheritedEstimasiSource_(item, recordById) {
   const sourceLinks = Array.isArray(source.linkedContinuationIds) ? source.linkedContinuationIds : [];
   const incomingLinks = Array.isArray(item.linkedContinuationIds) ? item.linkedContinuationIds : [];
   const explicitlyLinked = sourceLinks.indexOf(item.id) !== -1 && incomingLinks.indexOf(source.id) !== -1;
-  const crossReporterContinue = /^continue\b/i.test(String(source.status || '').trim());
+  const sourceDates = (Array.isArray(source.reportDates) && source.reportDates.length ? source.reportDates : [source.reportDate])
+    .map(function(value) { return String(value || '').trim(); }).filter(Boolean);
+  const incomingDates = (Array.isArray(item.reportDates) && item.reportDates.length ? item.reportDates : [item.reportDate])
+    .map(function(value) { return String(value || '').trim(); }).filter(Boolean);
+  const hasDifferentReportDate = sourceDates.length > 0 && incomingDates.length > 0 &&
+    !sourceDates.some(function(value) { return incomingDates.indexOf(value) !== -1; });
+  const crossReporterContinue = /^continue\b/i.test(String(source.status || '').trim()) && hasDifferentReportDate;
   const stableFields = ['supervisor', 'foreman', 'inspector', 'tagNumber', 'classification', 'design', 'scope'];
   const stableMismatch = stableFields.some(function(field) {
     const left = checklistIdentityKey_(source[field]);
