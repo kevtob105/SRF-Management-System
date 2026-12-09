@@ -5027,6 +5027,9 @@ render();
     const state=current<startAt?'waiting':current<endAt?'live':'finished';
     const cutoff=Math.min(current,endAt);
     const stats=new Map();
+    // Roster akun aktif yang dapat ikut race; akun tanpa checklist tetap tampil dengan 0 poin.
+    const operators=['TIM INPUT - ISAN','TIM INPUT - RONALDO','TIM INPUT - RAHMA','KEVIN','DAVID','ALDI','AFIF','ALFIN','MAZLAN','STEVEN'];
+    operators.forEach(name=>stats.set(name,{name,srfs:new Set(),estimasi:new Set(),aktual:new Set(),lastAt:0}));
     const all=Array.isArray(records)?records:[];
     function action(record,stage){
       const doneKey=stage+'Done',byKey=stage+'By',tsKey=stage+'Timestamp';
