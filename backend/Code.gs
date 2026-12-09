@@ -593,7 +593,7 @@ function isContinueStatus_(record) {
 
 function isCompletedStatus_(record) {
   const status = String(record && record.status || '').trim();
-  return /\\bcomplete(?:d)?\\b|selesai/i.test(status);
+  return /\bcomplete(?:d)?\b|selesai/i.test(status);
 }
 
 function latestReportDate_(record) {
@@ -601,7 +601,7 @@ function latestReportDate_(record) {
     ? record.reportDates
     : [record && record.reportDate];
   const dates = values.map(function(value) { return String(value || '').trim(); })
-    .filter(function(value) { return /^\\d{4}-\\d{2}-\\d{2}$/.test(value); });
+    .filter(function(value) { return /^\d{4}-\d{2}-\d{2}$/.test(value); });
   return dates.length ? dates[dates.length - 1] : '';
 }
 
