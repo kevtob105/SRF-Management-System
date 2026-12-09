@@ -447,25 +447,31 @@ function enforceChecklistAudit_(item, oldRecord, session) {
     const doneKey = stage + 'Done';
     const byKey = stage + 'By';
     const atKey = stage + 'At';
+    const timestampKey = stage + 'Timestamp';
     const beforeDone = !!prior[doneKey];
     const afterDone = !!item[doneKey];
 
     if (!afterDone) {
       delete item[byKey];
       delete item[atKey];
+      delete item[timestampKey];
       return;
     }
 
     // Only the authenticated server session can author a new checklist event.
-    // Existing audit attribution is preserved when the checkbox state is unchanged.
+    // Store a server-side epoch timestamp so the live race can enforce its WIB shift.
+    // Existing audit attribution and timestamps are preserved when state is unchanged.
     if (!oldRecord || beforeDone !== afterDone) {
       item[byKey] = session.username;
       item[atKey] = serverDateJakarta_();
+      item[timestampKey] = Date.now();
     } else {
       if (prior[byKey]) item[byKey] = prior[byKey];
       else delete item[byKey];
       if (prior[atKey]) item[atKey] = prior[atKey];
       else delete item[atKey];
+      if (prior[timestampKey]) item[timestampKey] = Number(prior[timestampKey]);
+      else delete item[timestampKey];
     }
   });
 
@@ -487,7 +493,8 @@ function isChecklistOnlyUpdate_(oldRecord, newRecord) {
   if (!oldRecord || !newRecord) return false;
   const checklistKeys = new Set([
     'estimasiDone','aktualDone','estimasiBy','estimasiAt',
-    'aktualBy','aktualAt','checklistUpdatedAt'
+    'aktualBy','aktualAt','checklistUpdatedAt',
+    'estimasiTimestamp','aktualTimestamp'
   ]);
   const strip = function(value) {
     const copy = JSON.parse(JSON.stringify(value || {}));
@@ -700,13 +707,16 @@ function doPost(e) {
         const doneKey = stage + 'Done';
         const byKey = stage + 'By';
         const atKey = stage + 'At';
+        const timestampKey = stage + 'Timestamp';
         updated[doneKey] = checked;
         if (checked) {
           updated[byKey] = session.username;
           updated[atKey] = serverDateJakarta_();
+          updated[timestampKey] = Date.now();
         } else {
           delete updated[byKey];
           delete updated[atKey];
+          delete updated[timestampKey];
         }
         updated.checklistUpdatedAt = Date.now();
         const rowValues = [
