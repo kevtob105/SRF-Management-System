@@ -1,3 +1,6 @@
+
+index (2).html
+100%
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -1047,7 +1050,7 @@ async function fetchFromCloud(silent = false) {
 async function syncUpsertCloud(itemsToSave) {
   setSyncStatus('loading', '⏳ Menyimpan ke Google Sheets...');
   // Kompres payload langsung di sumbernya agar ringan saat dikirim via POST
-  const slimItems = (itemsToSave || []).map(r => {
+  const buildSlim = () => (itemsToSave || []).map(r => {
     const copy = Object.assign({}, r);
     delete copy.unparsed;
     delete copy.length;
@@ -1069,18 +1072,61 @@ async function syncUpsertCloud(itemsToSave) {
     return copy;
   });
 
-  const payloadBody = JSON.stringify({ action: 'upsert', records: slimItems });
+  let downgraded = 0, retried = false;
+  let slimItems = null;
+  // Jika server menolak karena sumber estimasi lanjutan tidak valid / belum ada estimasi,
+  // laporan tetap disimpan: status 'estimasi diwarisi' dilepas (operator centang Estimasi manual).
+  const downgradeInherited = () => {
+    let n = 0;
+    (itemsToSave || []).forEach(it => {
+      const live = records.find(r => r.id === it.id);
+      const was = !!(it.estimasiInherited || (live && live.estimasiInherited));
+      [it, live].forEach(o => { if (o && o.estimasiInherited) { o.estimasiInherited = false; o.estimasiDone = false; } });
+      if (was) n++;
+    });
+    if (n && typeof render === 'function') render();
+    return n;
+  };
+  // Server mewajibkan estimasiSourceId = ID kartu ASLI (Estimasi dicentang manual, bukan warisan).
+  const stampEstimasiSources = () => {
+    let lost = 0;
+    (itemsToSave || []).forEach(it => {
+      if (!it || !it.estimasiDone || !it.estimasiInherited) return;
+      const key = srfKey(it.srf);
+      const isOrig = c => !!c && c.id !== it.id && !!c.estimasiDone && !c.estimasiInherited && srfKey(c.srf) === key;
+      let src = records.find(c => c.id === it.estimasiSourceId);
+      if (src && src.estimasiInherited) src = records.find(c => c.id === src.estimasiSourceId);
+      if (!isOrig(src)) {
+        const originals = records.filter(isOrig);
+        src = originals.find(c => typeof isCumulativeContinuation === 'function' && isCumulativeContinuation(c, it))
+          || originals.find(c => (c.linkedContinuationIds || []).includes(it.id) || (it.linkedContinuationIds || []).includes(c.id))
+          || null;
+      }
+      const live = records.find(r => r.id === it.id);
+      if (src) { it.estimasiSourceId = src.id; if (live) live.estimasiSourceId = src.id; }
+      else { [it, live].forEach(o => { if (o) { o.estimasiInherited = false; o.estimasiDone = false; delete o.estimasiSourceId; } }); lost++; }
+    });
+    if (lost && typeof render === 'function') render();
+    return lost;
+  };
+  downgraded += stampEstimasiSources();
+  slimItems = buildSlim();
 
   for (let attempt = 0; attempt <= 2; attempt++) {
     try {
       const data = await srfApiCall({ action: 'upsert', records: slimItems });
       if (data && data.status === 'ok') {
-        setSyncStatus('ok', '✓ Tersimpan ke cloud (' + records.length + ' SRF)');
+        setSyncStatus('ok', '✓ Tersimpan ke cloud (' + records.length + ' SRF)' + (downgraded ? ' · ' + downgraded + ' laporan lanjutan disimpan tanpa warisan estimasi (centang Estimasi manual)' : ''));
         return true;
       }
       throw new Error(data?.message || 'Gagal menyimpan');
     } catch (err) {
       console.error('Percobaan upload ke-' + (attempt + 1) + ' gagal:', err);
+      if (!retried && /estimasi.*lanjutan|lanjutan.*estimasi|sumber.*estimasi|mewarisi/i.test(String((err && err.message) || ''))) {
+        retried = true;
+        const n = downgradeInherited();
+        if (n) { downgraded += n; slimItems = buildSlim(); attempt--; continue; }
+      }
       if (attempt < 2) {
         await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
       } else {
@@ -4235,11 +4281,9 @@ render();
     if (isChecked) {
       rec[byKey] = user || 'UNKNOWN';
       rec[atKey] = getTodayLocalISO();
-      rec[stage + 'Ts'] = Date.now();
     } else {
       delete rec[byKey];
       delete rec[atKey];
-      delete rec[stage + 'Ts'];
     }
   }
 
@@ -4731,7 +4775,7 @@ render();
       if (result && Array.isArray(records)) {
         const protectedFields = [
           'estimasiDone','estimasiBy','estimasiAt','estimasiInherited',
-          'aktualDone','aktualBy','aktualAt','estimasiTs','aktualTs','checklistUpdatedAt'
+          'aktualDone','aktualBy','aktualAt','estimasiTimestamp','aktualTimestamp','estimasiSourceId','checklistUpdatedAt'
         ];
         let restored = false;
 
@@ -4944,8 +4988,8 @@ render();
   const ops=new Map();let outside=0,untimed=0;
   (typeof records!=='undefined'&&Array.isArray(records)?records:[]).forEach(r=>{
    const srf=srfKey(r.srf);if(!srf)return;
-   [[r.estimasiDone&&!r.estimasiInherited&&r.estimasiAt,r.estimasiBy,r.estimasiTs||(!r.aktualDone?r.checklistUpdatedAt:0),'est'],
-    [r.aktualDone&&r.aktualAt,r.aktualBy,r.aktualTs||r.checklistUpdatedAt,'act']].forEach(([at,by,ts,type])=>{
+   [[r.estimasiDone&&!r.estimasiInherited&&r.estimasiAt,r.estimasiBy,r.estimasiTimestamp||(!r.aktualDone?r.checklistUpdatedAt:0),'est'],
+    [r.aktualDone&&r.aktualAt,r.aktualBy,r.aktualTimestamp||r.checklistUpdatedAt,'act']].forEach(([at,by,ts,type])=>{
     by=String(by||'').trim().toUpperCase();
     if(at!==date||!by||by==='UNKNOWN')return;
     let m=null;
@@ -5012,3 +5056,4 @@ render();
 </script>
 </body>
 </html>
+Ups! Terjadi error saat melakukan pratinjau pada Codegs (1).txt. Mencoba kembali.
