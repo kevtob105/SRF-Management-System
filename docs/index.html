@@ -1113,7 +1113,8 @@ async function syncUpsertCloud(itemsToSave) {
     try {
       const data = await srfApiCall({ action: 'upsert', records: slimItems });
       if (data && data.status === 'ok') {
-        setSyncStatus('ok', '✓ Tersimpan ke cloud (' + records.length + ' SRF)' + (downgraded ? ' · ' + downgraded + ' laporan lanjutan disimpan tanpa warisan estimasi (centang Estimasi manual)' : ''));
+        setSyncStatus('ok', '✓ Tersimpan ke cloud (' + records.length + ' SRF)' + (downgraded ? ' · ' + downgraded + ' laporan lanjutan disimpan tanpa warisan estimasi (centang Estimasi manual)' : '') + (Array.isArray(data.conflicts) && data.conflicts.length ? ' · ' + data.conflicts.length + ' konflik dicatat di kartu (kartu reporter lain tidak diubah)' : ''));
+        if (Array.isArray(data.conflicts) && data.conflicts.length && typeof fetchFromCloud === 'function') setTimeout(function () { try { fetchFromCloud(true); } catch (e) {} }, 600);
         return true;
       }
       throw new Error(data?.message || 'Gagal menyimpan');
@@ -5053,4 +5054,3 @@ render();
 </script>
 </body>
 </html>
-Ups! Terjadi error saat melakukan pratinjau pada Codegs (1).txt. Mencoba kembali.
