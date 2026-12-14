@@ -1232,6 +1232,7 @@ function crewEntries(r){
  return source.map(parseStoredCrewEntry).filter(x=>x&&x.name&&!x.absent);
 }
 function crewLabel(x){return x.name}
+function markerStatus(w){return /^(?:complete|completed|selesai)$/i.test(String(w||'').trim())?'Completed':'Continue';}
 function parseDayHeader(line){
  const clean=String(line||'').trim().replace(/^\d+\s*[.)]\s*/,'').replace(/^[\s*_~\-•>\\]+/u,'').replace(/[\s*_~\\]+$/u,'').replace(/\\([()])/g,'$1');
  const m=clean.match(/^(?:(?:continue|countine)\s+)?(?:day|hari)\s*(?:ke\s*)?[-]?\s*(\d+)\s*[:\-–]?\s*(.*)$/i);
@@ -1239,7 +1240,8 @@ function parseDayHeader(line){
  const value=m[2]||'';
  const date=normalizeDateText(value.match(/\(?\s*(?:(?:senin|selasa|rabu|kamis|jum(?:at|'at)|sabtu|minggu)\s*,?\s*)?\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\s*\)?/i)?.[0]||'');
  const hm=value.match(/([0-9]+(?:[.,][0-9]+)?)\s*jam/i);
- return {day:Number(m[1]),hours:hm?num(hm[1]):null,date,crew:[],dimensions:'',inferred:false};
+ const sm=value.match(/\b(complete[d]?|selesai|continue|countine|berlanjut)\b/i);
+ return {day:Number(m[1]),hours:hm?num(hm[1]):null,date,crew:[],dimensions:'',inferred:false,...(sm?{status:markerStatus(sm[1])}:{})};
 }
 function dayHeaderFromStatus(value){
  const m=String(value||'').match(/^(?:continue|countine)\s+(?:day|hari)\s*(\d+)\b(.*)$/i);
@@ -1334,9 +1336,14 @@ function parseChunk(chunk){
   if(/^[-_=]{3,}$/.test(line))continue;
   const dayHeader=parseDayHeader(line);
   if(dayHeader){finishDay();currentDay=dayHeader;crewMode=false;pendingCrewHours=null;continue;}
-  const hourMarker=line.match(/^\(?\s*([0-9]+(?:[.,][0-9]+)?)\s*(?:jam|hours?)\s*\)?(?:\s*\([^)]*\))*\s*:?$/i);
+  const hourMarker=line.match(/^\(?\s*([0-9]+(?:[.,][0-9]+)?)\s*[,.]?\s*(?:jam|hours?)\s*\)?(?:\s*\([^)]*\))*\s*[-:–]?\s*(complete[d]?|selesai|continue|countine|berlanjut)?[.!]?\s*:?$/i);
   if(hourMarker&&(currentDay||crewMode||preDay.crew.length)){
-   pendingCrewHours=num(hourMarker[1]);crewMode=true;continue;
+   pendingCrewHours=num(hourMarker[1]);crewMode=true;
+   if(currentDay){
+    if((currentDay.hours===null||currentDay.hours===undefined)&&!currentDay.hoursFromMarker){currentDay.hours=pendingCrewHours;currentDay.hoursFromMarker=true;}
+    if(hourMarker[2])currentDay.status=markerStatus(hourMarker[2]);
+   }
+   continue;
   }
   if(WEEKDAY_LINE.test(line)){continue;}
   if(/^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(line)){
@@ -1373,7 +1380,7 @@ function parseChunk(chunk){
   if(currentDay&&(isMarkedLine(line)||looksLikeName(line))){if(addCrew(line))continue;}
   if(crewMode&&(isMarkedLine(line)||looksLikeName(line))){if(addCrew(line))continue;}
   if(seenField&&(isMarkedLine(line)||looksLikeName(line))){if(addCrew(line))continue;}
-  if(/^(?:complete|completed)$/i.test(line.replace(/[.!?]+$/g,'')))continue;
+  if(/^(?:complete|completed)$/i.test(line.replace(/[.!?]+$/g,''))){if(currentDay)currentDay.status='Completed';continue;}
   if(seenField)data.unparsed.push(line);
  }
  finishDay();
@@ -1389,8 +1396,12 @@ function parseChunk(chunk){
   }
   data.dayDetails=data.dayDetails.sort((a,b)=>a.day-b.day);
   data.days=data.dayDetails.length;
+  const lastDayRow=data.dayDetails[data.dayDetails.length-1];
+  if(lastDayRow&&lastDayRow.status)data.status=lastDayRow.status;
+  const markerHours=data.dayDetails.some(d=>d.hoursFromMarker);
   const dayHourSum=data.dayDetails.reduce((sum,d)=>sum+(Number(d.hours)||0),0);
   if(data.dayDetails.some(d=>d.inferred))data.hours=dayHourSum;
+  else if(markerHours){data.declaredHours=preDay.hours;data.hours=dayHourSum;data.hoursFromDays=true;}
   else if(preDay.hours!==null){data.declaredHours=preDay.hours;data.hours=preDay.hours;}
   else data.hours=data.dayDetails.some(d=>d.hours!==null)?dayHourSum:null;
   const latestDimension=[...data.dayDetails].reverse().find(d=>d.dimensions)?.dimensions;
@@ -1407,7 +1418,7 @@ function parseChunk(chunk){
   const dd=parseDimensions(day.dimensions||'');
   return {...day,length:dd.length,width:dd.width,height:dd.height,volume:dd.volume,multiplier:dd.multiplier};
  });
- if(data.declaredHours!==null&&data.dayDetails.some(d=>d.hours!==null)){
+ if(!data.hoursFromDays&&data.declaredHours!==null&&data.dayDetails.some(d=>d.hours!==null)){
   const dayTotal=data.dayDetails.reduce((sum,d)=>sum+(Number(d.hours)||0),0);
   if(Math.abs(data.declaredHours-dayTotal)>0.001)data.hoursMismatch={declared:data.declaredHours,days:dayTotal};
  }
