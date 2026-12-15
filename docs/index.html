@@ -2029,7 +2029,7 @@ async function mergeDuplicateRecords(sourceId){
  const candidates=records.map((record,index)=>({record,index})).filter(x=>x.index!==sourceIndex&&srfKey(x.record.srf)===key);
  if(!key||!candidates.length){alert('Tidak ditemukan kartu lain dengan nomor SRF yang sama.');return;}
  const options=candidates.map((x,n)=>`${n+1}. Kartu #${x.index+1} | Reporter: ${reporterLabel(x.record)} | Requestor: ${x.record.requestor||'—'} | Tag: ${x.record.tagNumber||'—'} | Lokasi: ${x.record.location||'—'}`).join('\n');
- const answer=prompt(`PILIH KARTU TUJUAN MERGE\n\nKartu yang akan digabung: #${sourceIndex+1}\nSRF: ${source.srf}\nReporter: ${reporterLabel(source)}\n\nMasukkan nomor pilihan kartu tujuan:\n\n${options}`, '');
+ const answer=prompt(`PILIH KARTU YANG DIGABUNGKAN KE KARTU INI\n\nKartu hasil gabungan (kartu ini): #${sourceIndex+1}\nSRF: ${source.srf}\nReporter: ${reporterLabel(source)}\n\nMasukkan nomor kartu yang dipilih (kartu itu TIDAK diubah):\n\n${options}`, '');
  if(answer===null)return;
  const selected=Number.parseInt(answer.trim(),10);
  if(!Number.isInteger(selected)||selected<1||selected>candidates.length){alert('Pilihan tidak valid. Tidak ada data yang diubah.');return;}
@@ -2039,18 +2039,29 @@ async function mergeDuplicateRecords(sourceId){
  const detail=comparison.same
   ? 'Detail identitas utama cocok.'
   : 'PERINGATAN: detail identitas berbeda atau belum cukup cocok.\n'+conflictReasonText(comparison);
- const confirmText=`KONFIRMASI MERGE MANUAL\n\nSRF: ${source.srf}\n\nKartu sumber: #${sourceIndex+1} — ${reporterLabel(source)}\nKartu tujuan: #${targetInfo.index+1} — ${reporterLabel(target)}\n\n${detail}\n\nData dari kartu sumber akan digabung ke kartu tujuan. Jika field identitas yang sama-sama terisi berbeda, nilai dari kartu sumber akan menjadi nilai utama. Reporter dan data crew akan dipertahankan. Peringatan konflik lama akan dihapus karena kartu telah digabung.\n\nLanjutkan penggabungan?`;
+ const confirmText=`KONFIRMASI MERGE MANUAL\n\nSRF: ${source.srf}\n\nKartu hasil gabungan (diubah): #${sourceIndex+1} — ${reporterLabel(source)}\nKartu yang dipilih (TIDAK diubah): #${targetInfo.index+1} — ${reporterLabel(target)}\n\n${detail}\n\nKartu #${sourceIndex+1} akan berisi gabungan data kedua kartu. Kartu yang dipilih tetap seperti semula dan tidak dihapus. Jika field identitas berbeda, nilai dari kartu yang lebih baru menjadi nilai utama. Reporter dan data crew akan dipertahankan. Peringatan konflik lama akan dihapus karena kartu telah digabung.\n\nLanjutkan penggabungan?`;
  if(!confirm(confirmText))return;
- const merged=mergeSrfRecords(target,source);
+ // Kartu yang ditekan (source) menjadi kartu gabungan; kartu yang dipilih (target) tidak diubah / tidak dihapus.
+ const minDate=r=>reportDateValues(r).slice().sort()[0]||'';
+ const sMin=minDate(source),tMin=minDate(target);
+ const sourceFirst=!!(sMin&&tMin&&sMin<tMin);
+ const merged=sourceFirst?mergeSrfRecords(source,target):mergeSrfRecords(target,source);
+ merged.id=source.id;
+ ['estimasiDone','estimasiBy','estimasiAt','estimasiTimestamp','estimasiInherited','estimasiSourceId','aktualDone','aktualBy','aktualAt','aktualTimestamp','checklistUpdatedAt'].forEach(k=>{if(source[k]===undefined)delete merged[k];else merged[k]=source[k];});
+ if(!source.estimasiDone&&target.estimasiDone){
+  const origId=target.estimasiInherited?target.estimasiSourceId:target.id;
+  if(origId){merged.estimasiDone=true;merged.estimasiInherited=true;merged.estimasiSourceId=origId;['estimasiBy','estimasiAt','estimasiTimestamp'].forEach(k=>delete merged[k]);}
+ }
+ // Tautan lanjutan satu arah (cukup untuk deteksi kumulatif) agar kartu yang dipilih tidak perlu diubah.
+ merged.linkedContinuationIds=[...new Set([...(source.linkedContinuationIds||[]),target.id])];
  // A confirmed merge resolves the conflict; do not keep stale conflict badges/notes.
  merged.conflictNotes='';
  merged.conflictResolved=true;
  const upserted=await syncUpsertCloud([merged]);
  if(!upserted)return;
- await syncDeleteCloud([source.id]);
- records=records.filter(r=>r.id!==source.id).map(r=>r.id===target.id?merged:r);
+ records=records.map(r=>r.id===source.id?merged:r);
  render();
- alert(`Merge berhasil. Kartu sumber #${sourceIndex+1} telah digabung ke kartu tujuan #${targetInfo.index+1}.\n\nPeringatan konflik pada kartu hasil merge telah dibersihkan.`);
+ alert(`Merge berhasil. Kartu #${sourceIndex+1} kini berisi gabungan data kedua kartu.\n\nKartu #${targetInfo.index+1} tidak diubah.`);
 }
 
 function portraitRows(){
@@ -4868,7 +4879,7 @@ render();
       const key = srfKey(source.srf);
       const candidates = records.filter(r => r.id !== source.id && srfKey(r.srf) === key);
       if (!candidates.length) return originalMerge.apply(this, arguments);
-      if (!canTouchLinkedRecords([source, ...candidates])) return;
+      if (!canTouchLinkedRecords([source])) return; // kartu yang dipilih tidak diubah
       return originalMerge.apply(this, arguments);
     };
   }
