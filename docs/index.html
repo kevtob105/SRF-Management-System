@@ -6605,7 +6605,7 @@ render();
  const short=n=>n.replace('TIM INPUT - ','');
 
 
- const LAPS=3,NS='http://www.w3.org/2000/svg';
+ const LAPS=800,NS='http://www.w3.org/2000/svg';
  const TRACK='M180,340 L560,340 C660,340 730,300 730,240 C730,180 660,150 600,160 C540,170 520,120 560,90 C600,60 560,40 480,40 L260,40 C160,40 90,70 90,130 C90,190 150,200 150,250 C150,300 130,340 180,340 Z';
  function buildCircuit(){
   const track=$('raceTrack'),inner=CAR.replace(/^<svg[^>]*>/,'').replace('</svg>','')+'<circle cx="30" cy="16" r="3.4" fill="#d12b2b"/><circle cx="30" cy="16" r="1.3" fill="#fff"/>'; // topi Santa
