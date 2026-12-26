@@ -2036,6 +2036,41 @@ html.dark{color-scheme:dark}
 <script>try{if(localStorage.getItem("srf-dark")==="1")document.documentElement.classList.add("dark")}catch(e){}</script>
 
 <script>try{var _t=localStorage.getItem('srf-theme');var _ok=['classic','xmas','halloween'];if(_ok.indexOf(_t)<0)_t='xmas';document.documentElement.setAttribute('data-theme',_t);document.documentElement.classList.toggle('xmas-theme',_t==='xmas');}catch(e){}</script>
+<style id="raceFxStyle">
+.fx,.fx-boost{opacity:0;pointer-events:none}
+.circuit.running .fx{opacity:1}
+.circuit.running .fx-body{animation:fxDraft 1.1s ease-in-out infinite alternate}
+.circuit.running .fx-rev{animation:fxRev .11s linear infinite}
+@keyframes fxDraft{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+@keyframes fxRev{50%{transform:translateY(.7px)}}
+.fx-smoke{fill:#cfd6dd;animation:fxSmoke .6s linear infinite}
+@keyframes fxSmoke{from{transform:translateX(0) scale(.6);opacity:.85}to{transform:translateX(-18px) scale(1.9);opacity:0}}
+.fx-spark{stroke:#ffb020;stroke-width:1.6;stroke-linecap:round;animation:fxSpark .32s linear infinite}
+@keyframes fxSpark{from{transform:translate(0,0);opacity:1}to{transform:translate(-20px,var(--dy));opacity:0}}
+.fx-wind{stroke:#fff;stroke-width:1.3;stroke-linecap:round;animation:fxWind .45s linear infinite}
+@keyframes fxWind{from{transform:translateX(10px);opacity:0}40%{opacity:.8}to{transform:translateX(-24px);opacity:0}}
+.rc-car.boost .fx-boost{opacity:1}
+.fx-flame{transform-origin:-26px 0;animation:fxFlame .12s linear infinite alternate}
+@keyframes fxFlame{from{transform:scale(.8,.85)}to{transform:scale(1.3,1.1)}}
+.rc-car.boost .fx-body{filter:drop-shadow(0 0 6px #38bdf8)}
+.fx-turbo{font:900 11px Inter,Arial,sans-serif;fill:#7dd3fc;stroke:#06283d;stroke-width:3px;paint-order:stroke}
+@media(prefers-reduced-motion:reduce){.circuit .fx-body,.circuit .fx-rev,.fx-flame{animation:none!important}.circuit .fx{display:none}}
+</style>
+<style id="teamGoalStyle">
+.team-goal{margin:12px 0;padding:14px 16px;border:2px solid #1f7a5a;border-radius:14px;background:#f3faf6;color:#123b2d}
+.tg-head{display:flex;justify-content:space-between;gap:8px;font-size:16px;font-weight:800}
+.tg-bar{height:18px;margin:10px 0 8px;border-radius:99px;background:#d5e5dd;overflow:hidden}
+.tg-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1f7a5a,#35b37e);transition:width .6s}
+#tgText{font-weight:700}
+.team-goal small{display:block;margin-top:3px;opacity:.75}
+.team-goal.win{border-color:#d4a017;background:#fff7d6;animation:tgWin .7s ease 3}
+.team-goal.win .tg-bar i{background:linear-gradient(90deg,#d4a017,#ffd23f)}
+@keyframes tgWin{50%{transform:scale(1.02)}}
+html.dark .team-goal{background:#14241e;color:#d8f0e4}
+html.dark .tg-bar{background:#2a3d35}
+html.dark .team-goal.win{background:#2e2810;color:#ffe9a3}
+@media(prefers-reduced-motion:reduce){.team-goal.win{animation:none}.tg-bar i{transition:none}}
+</style>
 </head>
 <body>
   <div class="auth-gate" id="authGate" role="dialog" aria-modal="true" aria-labelledby="authGateTitle">
@@ -2126,6 +2161,11 @@ html.dark{color-scheme:dark}
       </div>
     </div>
     <div class="race-prog"><span id="raceProg"></span><i style="left:0">07.30</i><i id="raceEndLbl" style="right:0">16.50</i></div>
+    <div class="team-goal" id="teamGoal" role="status">
+      <div class="tg-head"><b>🎯 Target Tim Hari Ini</b><span id="tgPct"></span></div>
+      <div class="tg-bar" id="tgBar" role="progressbar" aria-label="Target tim hari ini" aria-valuemin="0" aria-valuemax="100"><i id="tgFill"></i></div>
+      <div id="tgText"></div><small id="tgSub"></small>
+    </div>
     <div class="race-banner" id="raceBanner"></div>
     <div class="race-track" id="raceTrack"></div>
     <div class="notice" id="raceNote"></div>
@@ -2813,7 +2853,11 @@ const FIELD_RULES=[
  [/^(tanggal|date|tanggal kerja)$/,'workDate']
 ];
 function fieldFromLine(line){
- const p=line.indexOf(':');if(p<0)return null;
+ const p=line.indexOf(':');
+ if(p<0){
+  const j=line.match(/^[\s*_~•>\-]*(?:aktual|actual)\s+jam(?:\s+kerja)?\s*[=\-–]?\s*(\d+(?:[.,]\d+)?)\s*(?:jam|hours?)?[\s*_~.]*$/i);
+  return j?{key:'hours',value:j[1]}:null;
+ }
  let label=line.slice(0,p).toLowerCase().normalize('NFKC').replace(/^[\s\\\-*•~>\d.)™]+/u,'').replace(/[._-]/g,' ').replace(/\//g,' ').replace(/\s+/g,' ').trim();
  if(!label||label.length>55)return null;
  for(const [re,key] of FIELD_RULES){if(re.test(label))return {key,value:line.slice(p+1).trim()};}
@@ -2837,7 +2881,7 @@ function normalizeStatus(value){
  return v;
 }
 function normalizeReportText(text){
- return String(text||'').replace(/\\([.*()\-])/g,'$1').replace(/&#x20;|&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\u00a0/g,' ').replace(/\r/g,'');
+ return String(text||'').replace(/\bcomplated?\b/gi,'Completed').replace(/\\([.*()\-])/g,'$1').replace(/&#x20;|&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\u00a0/g,' ').replace(/\r/g,'');
 }
 function parseChunk(chunk){
  const lines=normalizeReportText(chunk).split(/\n/).map(x=>x.trim());
@@ -3051,7 +3095,7 @@ function dashboardHasConflict(record){
 }
 function dashboardStatusBucket(record){
  const v=String(record.status||'').trim().toLowerCase();
- if(/\bcomplete(?:d)?\b|selesai/.test(v))return 'Completed';
+ if(/\bcompl[ea]te(?:d)?\b|selesai/.test(v))return 'Completed';
  if(/\bcontinue\b|countine|berlanjut/i.test(v))return 'Continue';
  return v?'Status lainnya':'Belum diisi';
 }
@@ -3774,7 +3818,7 @@ let activeQuickFilter = 'all';
 
 function isSrfCompleted(record) {
   const v = String(record?.status || '').trim().toLowerCase();
-  return /\bcomplete(?:d)?\b|selesai/.test(v);
+  return /\bcompl[ea]te(?:d)?\b|selesai/.test(v);
 }
 
 function getInputStageInfo(record) {
@@ -5018,35 +5062,35 @@ render();
     ).join('\n');
 
     const pick = prompt(
-      `TANDAI SEBAGAI LANJUTAN KUMULATIF\n\nKartu aktif: #${srcIdx + 1} (SRF ${source.srf})\nLokasi saat ini: ${source.location || '—'}\n\nPilih nomor kartu pasangan yang merupakan lanjutan pekerjaan yang sama:\n\n${listText}`,
+      `TANDAI SEBAGAI LANJUTAN KUMULATIF\n\nKartu aktif: #${srcIdx + 1} (SRF ${source.srf})\nLokasi saat ini: ${source.location || '—'}\n\nPilih nomor kartu pasangan (boleh lebih dari satu, contoh: 1,2,4) yang merupakan lanjutan pekerjaan yang sama:\n\n${listText}`,
       '1'
     );
     if (pick === null) return;
 
-    const numPick = Number.parseInt(pick.trim(), 10);
-    if (!Number.isInteger(numPick) || numPick < 1 || numPick > candidates.length) {
-      alert('Pilihan tidak valid.');
+    const parts = pick.split(/[,;\s]+/).filter(Boolean);
+    const picks = [...new Set(parts.map(Number))];
+    if (!picks.length || picks.some(n => !Number.isInteger(n) || n < 1 || n > candidates.length)) {
+      alert('Pilihan tidak valid. Ketik nomor dari daftar, pisahkan dengan koma. Contoh: 1,2,4');
       return;
     }
 
-    const target = candidates[numPick - 1].rec;
-    source.linkedContinuationIds = [...new Set([...(source.linkedContinuationIds || []), target.id])];
-    target.linkedContinuationIds = [...new Set([...(target.linkedContinuationIds || []), source.id])];
+    const chosen = picks.map(n => candidates[n - 1]);
+    const group = [source, ...chosen.map(c => c.rec)];
+    group.forEach(rec => {
+      const others = group.filter(o => o !== rec && (rec === source || o === source)).map(o => o.id);
+      rec.linkedContinuationIds = [...new Set([...(rec.linkedContinuationIds || []), ...others])];
+    });
 
     // Selaraskan status Estimasi jika salah satu kartu sudah ditandai selesai Estimasi
-    if (source.estimasiDone && !target.estimasiDone) {
-      target.estimasiDone = true;
-      target.estimasiInherited = true;
-    } else if (target.estimasiDone && !source.estimasiDone) {
-      source.estimasiDone = true;
-      source.estimasiInherited = true;
+    if (group.some(r => r.estimasiDone)) {
+      group.forEach(r => { if (!r.estimasiDone) { r.estimasiDone = true; r.estimasiInherited = true; } });
     }
 
     // Temukan seluruh kelompok kartu yang sudah ditautkan manual pada nomor SRF ini.
     // Semua catatan konflik dalam kelompok tersebut dibersihkan setelah operator
     // secara eksplisit mengonfirmasi bahwa kartu-kartu itu adalah lanjutan yang sama.
-    const linkedIds = new Set([source.id, target.id]);
-    const pendingIds = [source.id, target.id];
+    const linkedIds = new Set(group.map(r => r.id));
+    const pendingIds = group.map(r => r.id);
     while (pendingIds.length) {
       const currentId = pendingIds.pop();
       const current = records.find(r => r.id === currentId);
@@ -5076,7 +5120,7 @@ render();
     const saved = await syncUpsertCloud(linkedRecords);
     if (saved) {
       render();
-      alert(`Kartu #${srcIdx + 1} dan #${candidates[numPick - 1].idx + 1} kini ditandai sebagai lanjutan kumulatif. Peringatan dan catatan konflik pada kelompok kartu yang ditautkan telah dibersihkan.`);
+      alert(`Kartu #${srcIdx + 1} dan ${chosen.map(c => '#' + (c.idx + 1)).join(', ')} kini ditandai sebagai lanjutan kumulatif. Peringatan dan catatan konflik pada kelompok kartu yang ditautkan telah dibersihkan.`);
     }
   };
 
@@ -6589,7 +6633,16 @@ render();
   const color=COLORS[i%COLORS.length],g=document.createElementNS(NS,'g'),rot=document.createElementNS(NS,'g'),u=document.createElementNS(NS,'use'),t=document.createElementNS(NS,'text');
   g.setAttribute('class','rc-car');u.setAttribute('href','#rcF1');u.setAttribute('x','-26');u.setAttribute('y','-13');u.setAttribute('width','52');u.setAttribute('height','26');u.style.color=color;
   t.setAttribute('class','lbl');t.setAttribute('y','-20');t.setAttribute('text-anchor','middle');
-  rot.appendChild(u);g.append(rot,t);circ.carsG.appendChild(g);
+  const body=document.createElementNS(NS,'g'),rev=document.createElementNS(NS,'g'),d=()=>' style="animation-delay:-'+Math.random().toFixed(2)+'s';
+  body.setAttribute('class','fx-body');rev.setAttribute('class','fx-rev');body.style.animationDelay='-'+(i*0.37).toFixed(2)+'s';
+  let back='<g class="fx">';
+  for(let k=0;k<3;k++)back+='<circle class="fx-smoke" cx="-28" cy="'+(k-1)*3+'" r="3" style="animation-delay:-'+k*.2+'s;transform-origin:-28px '+(k-1)*3+'px"/>';
+  for(let k=0;k<4;k++)back+='<line class="fx-spark" x1="-26" x2="-31" y1="'+(k<2?-6:6)+'" y2="'+(k<2?-6:6)+'"'+d()+';--dy:'+((k<2?-1:1)*(3+k*2))+'px"/>';
+  [-15,15,0].forEach((y,k)=>{back+='<line class="fx-wind" x1="'+(k<2?-8:-38)+'" x2="'+(k<2?-24:-52)+'" y1="'+y+'" y2="'+y+'"'+d()+'"/>';});
+  back+='</g><g class="fx-boost"><g class="fx-flame"><path d="M-25-7L-62 0L-25 7Z" fill="#38bdf8"/><path d="M-25-4L-48 0L-25 4Z" fill="#ffd23f"/><path d="M-25-2L-36 0L-25 2Z" fill="#fff"/></g></g>';
+  body.innerHTML=back;rev.appendChild(u);body.appendChild(rev);rot.appendChild(body);
+  const tb=document.createElementNS(NS,'text');tb.setAttribute('class','fx-boost fx-turbo');tb.setAttribute('y','30');tb.setAttribute('text-anchor','middle');tb.textContent='TURBO!';
+  g.append(rot,t,tb);circ.carsG.appendChild(g);
   return {g,rot,lbl:t,color,cur:null,target:0,ratio:0,lat:0};
  }
  function place(c){
@@ -6717,7 +6770,7 @@ render();
   circ.date=date;
   const order=[...rows].sort((a,b)=>b.sc-a.sc);
   const rankOf=r=>order.findIndex(o=>o.sc===r.sc)+1;
-  const modeKey=(replay?'R':'L')+date;if(circ.mode!==modeKey){circ.mode=modeKey;circ.cars.forEach(c=>{c.target=0;});}
+  const modeKey=(replay?'R':'L')+date;if(circ.mode!==modeKey){circ.mode=modeKey;circ.cars.forEach(c=>{c.target=0;});circ.fresh=true;}
   const n=rows.length,step=Math.min(11,46/Math.max(1,n-1));
   rows.forEach((r,i)=>{
    let c=circ.cars.get(r.n);if(!c){c=makeCar(r.n,Math.max(0,allNames.indexOf(r.n)));circ.cars.set(r.n,c);}
@@ -6726,6 +6779,9 @@ render();
    const denom=(replay&&replay.maxFinal)||max;
    c.ratio=denom?r.sc/denom:0;
    c.hasScore=r.sc>0;
+   // Turbo saat poin bertambah (tidak dipicu saat halaman/tanggal baru dimuat)
+   if(!circ.fresh&&r.sc>(c.sc||0)){c.g.classList.add('boost');clearTimeout(c.boostT);c.boostT=setTimeout(()=>c.g.classList.remove('boost'),1600);}
+   c.sc=r.sc;
    const want=c.ratio*prog*LAPS*circ.len;
    c.target=(!replay&&!finished)?Math.max(c.target||0,want):want;
    if(c.cur===null)c.cur=0;
@@ -6733,6 +6789,8 @@ render();
   });
   circ.cars.forEach((c,name)=>{if(!rows.some(r=>r.n===name)){c.g.remove();circ.cars.delete(name);}});
   [...order].reverse().forEach(r=>circ.carsG.appendChild(circ.cars.get(r.n).g)); // pemimpin paling atas
+  circ.fresh=false;
+  circ.path.ownerSVGElement.classList.toggle('running',!finished&&nowMin>=START);
   const lapOf=r=>Math.min(LAPS,Math.floor(circ.cars.get(r.n).target/circ.len+1e-9)+1);
   const lead=order[0];
   circ.info.textContent='Lap '+(max?lapOf(lead):1)+' / '+LAPS;
@@ -7262,6 +7320,28 @@ render();
   function sync(){var d=r.classList.contains('dark');b.textContent=d?'☀️':'🌙';b.title=d?'Ganti ke mode terang':'Ganti ke mode gelap';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',d)}
   b.addEventListener('click',function(){var d=r.classList.toggle('dark');try{localStorage.setItem('srf-dark',d?'1':'0')}catch(e){}sync()});
   sync();
+})();
+</script>
+<script>
+(function(){
+ function update(){
+  const box=document.getElementById('teamGoal');if(!box)return;
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+  let done=0,est=0,act=0;
+  (Array.isArray(records)?records:[]).forEach(r=>{
+   const k=srfKey(r.srf);if(!k||k==='jlmarine')return;
+   if(!r.estimasiInherited){if(!r.estimasiDone)est++;else if(r.estimasiAt===today)done++;}
+   if(r.aktualDone){if(r.aktualAt===today)done++;}else if(isSrfCompleted(r))act++;
+  });
+  const left=est+act,total=done+left,pct=total?Math.floor(done/total*100):0,win=!left&&done>0;
+  document.getElementById('tgPct').textContent=total?pct+'%':'';
+  document.getElementById('tgFill').style.width=pct+'%';
+  document.getElementById('tgBar').setAttribute('aria-valuenow',pct);
+  document.getElementById('tgText').textContent=win?'🎉 Target tercapai! Semua SRF sudah diinput. Kerja bagus, tim!':left?'Sisa '+left+' input lagi':'Belum ada SRF yang perlu diinput';
+  document.getElementById('tgSub').textContent=total?done+' selesai hari ini · '+est+' Estimasi dan '+act+' Aktual menunggu':'';
+  box.classList.toggle('win',win);
+ }
+ setInterval(update,1000);update();
 })();
 </script>
 </body>
